@@ -7,6 +7,15 @@ class LearningProgressBackgroundPolicyTest {
     private val now = 1_800_000_000_000L
     private val hour = LearningProgressBackgroundPolicy.REMOTE_REFRESH_INTERVAL_MS
 
+    @Test fun serverRejectedFreeAccountSkipsFurtherCloudWritesOnlyForSameOwner() {
+        val freeOwner = "11111111-1111-4111-8111-111111111111"
+        val payingOwner = "22222222-2222-4222-8222-222222222222"
+        assertTrue(LearningProgressBackgroundPolicy.isKnownIneligibleOwner(freeOwner, freeOwner))
+        assertFalse(LearningProgressBackgroundPolicy.isKnownIneligibleOwner(freeOwner, payingOwner))
+        assertFalse(LearningProgressBackgroundPolicy.isKnownIneligibleOwner(null, freeOwner))
+        assertFalse(LearningProgressBackgroundPolicy.isKnownIneligibleOwner("", ""))
+    }
+
     @Test fun unchangedRecentlySynchronizedProgressSkipsOnlyTheOneShot() {
         assertTrue(LearningProgressBackgroundPolicy.canSkipBackgroundSync(
             "same", "same", now - 6 * 60_000L, now

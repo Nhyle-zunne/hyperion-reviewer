@@ -118,6 +118,7 @@ object SupabaseAccountManager {
     private val learningProgressReadCache = LearningProgressReadCache()
     private const val LEARNING_PROGRESS_LAST_SUCCESS_KEY = "last_successful_sync_at"
     private const val LEARNING_PROGRESS_LAST_NATIVE_HASH_KEY = "last_verified_local_storage_hash"
+    private const val LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY = "cloud_progress_ineligible_owner"
 
 
     suspend fun signInWithGoogle(activity: Activity) {
@@ -425,6 +426,9 @@ object SupabaseAccountManager {
         val saved = withContext(Dispatchers.IO) { readSession(appContext) } ?: return
         withContext(Dispatchers.IO) {
             val prefs = appContext.getSharedPreferences("hyperion_learning_sync", Context.MODE_PRIVATE)
+            if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
+                    prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), saved.userId
+                )) return@withContext
             val now = System.currentTimeMillis()
             val last = prefs.getLong(LEARNING_PROGRESS_LAST_SUCCESS_KEY, 0L)
             // Skip credential refresh/network only when this owner's *current*
@@ -460,6 +464,9 @@ object SupabaseAccountManager {
         skipUnchangedOneShot: Boolean = false
     ): String = learningProgressSyncMutex.withLock {
         val prefs = context.getSharedPreferences("hyperion_learning_sync", Context.MODE_PRIVATE)
+        if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
+                prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), session.userId
+            )) return@withLock "Study progress stays on this device. Cloud backup requires a paid reviewer license."
         val now = System.currentTimeMillis()
         val lastSuccess = prefs.getLong(LEARNING_PROGRESS_LAST_SUCCESS_KEY, 0L)
 
@@ -495,6 +502,9 @@ object SupabaseAccountManager {
         }
 
         val result = syncLearningProgressUnlocked(context, session)
+        if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
+                prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), session.userId
+            )) return@withLock result
         val afterHash = runCatching {
             LearningProgressSyncAdapter.localStorageFingerprint(context)
         }.getOrNull()
@@ -605,6 +615,13 @@ object SupabaseAccountManager {
                 saved = true
                 break
             } catch (error: IOException) {
+                if (error.message.orEmpty().contains(
+                        "Supabase request failed (403): Cloud progress requires a licensed or historically licensed track.",
+                        ignoreCase = true
+                    )) {
+                    prefs.edit().putString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, session.userId).commit()
+                    return "Study progress stays on this device. Cloud backup requires a paid reviewer license."
+                }
                 val isVersionConflict = error.message.orEmpty().contains(
                     "Supabase request failed (409):",
                     ignoreCase = true
@@ -645,6 +662,12 @@ object SupabaseAccountManager {
                 LicenseManager.setVerifiedDeveloperAdminAccess(context, freshSession.userId, isDeveloperAdmin)
                 val playLinkResult = syncGooglePlayPurchases(context, freshSession)
                 val licenseCount = syncEntitlements(context, freshSession)
+                // A verified new license re-enables uploads for an account that
+                // previously had no cloud progress storage rights.
+                if (licenseCount > 0 || isDeveloperAdmin) {
+                    context.getSharedPreferences("hyperion_learning_sync", Context.MODE_PRIVATE)
+                        .edit().remove(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY).apply()
+                }
                 // The app only queues paid-bank updates AFTER the user's current
                 // website/Play license has been verified. A first sign-in may
                 // not have loaded entitlements yet, and a later manual "Sync
