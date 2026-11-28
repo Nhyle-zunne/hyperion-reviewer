@@ -28,7 +28,8 @@ data class ActiveSessionSnapshot(
     val isOperationalReview: Boolean = false,
     val selectedPart: Int? = null,
     // Older saved sessions predate explicit Free Reviewer provenance.
-    val hasFreeSourceMetadata: Boolean = true
+    val hasFreeSourceMetadata: Boolean = true,
+    val masteryLocalOnly: Boolean = false
 )
 
 object ActiveSessionSnapshotManager {
@@ -46,6 +47,7 @@ object ActiveSessionSnapshotManager {
                 put("competenceOrPart", snapshot.competenceOrPart)
                 put("isCrpMode", snapshot.isCrpMode)
                 put("isOperationalReview", snapshot.isOperationalReview)
+                put("masteryLocalOnly", snapshot.masteryLocalOnly)
                 snapshot.selectedPart?.let { put("selectedPart", it) }
                 
                 val qArray = JSONArray()
@@ -295,7 +297,8 @@ object ActiveSessionSnapshotManager {
                 isCrpMode = json.optBoolean("isCrpMode"),
                 isOperationalReview = json.optBoolean("isOperationalReview"),
                 selectedPart = json.optInt("selectedPart").takeIf { it > 0 },
-                hasFreeSourceMetadata = json.has("isCrpMode") && json.has("isOperationalReview")
+                hasFreeSourceMetadata = json.has("isCrpMode") && json.has("isOperationalReview"),
+                masteryLocalOnly = json.optBoolean("masteryLocalOnly")
             )
         } catch (_: Exception) {
             return null

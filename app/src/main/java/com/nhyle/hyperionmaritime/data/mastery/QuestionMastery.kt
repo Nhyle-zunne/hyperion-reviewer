@@ -6,7 +6,7 @@ import com.nhyle.hyperionmaritime.data.model.Track
 
 data class MasteryQuestionKey(val track: Track, val questionId: String)
 
-internal enum class FreePracticeOrigin { NONE, CRP, OPERATIONAL_REVIEW }
+internal enum class FreePracticeOrigin { NONE, CRP, OPERATIONAL_REVIEW, LEGACY_UNVERIFIED }
 
 /** Legacy snapshots have no Free Reviewer flags. Infer only from verified packaged questions. */
 internal fun resumedFreePracticeOrigin(
@@ -20,7 +20,12 @@ internal fun resumedFreePracticeOrigin(
     if (track == Track.GMDSS_GOC && (snapshot.isOperationalReview || legacy) && matchesSource(false, true)) {
         return FreePracticeOrigin.OPERATIONAL_REVIEW
     }
-    return FreePracticeOrigin.NONE
+    // A previously flagged Free Reviewer session may contain licensed CRP
+    // questions, or an older sample pool. If full verification fails, do not
+    // grant Free Reviewer access, but keep its mastery marks device-only.
+    return if (legacy || snapshot.masteryLocalOnly || snapshot.isCrpMode || snapshot.isOperationalReview) {
+        FreePracticeOrigin.LEGACY_UNVERIFIED
+    } else FreePracticeOrigin.NONE
 }
 
 private val deckBankId = Regex("[DO]-(F[1-3]-C[0-9]+)-([\\p{Nd}]{3,})")

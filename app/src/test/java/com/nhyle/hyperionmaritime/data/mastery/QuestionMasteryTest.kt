@@ -81,8 +81,21 @@ class QuestionMasteryTest {
         assertEquals("local:free:D-F1-C1-014", question.masteryKey(free = true).questionId)
         assertEquals(FreePracticeOrigin.NONE,
             resumedFreePracticeOrigin(oldSnapshot.copy(hasFreeSourceMetadata = true), Track.DECK_OIC_NW, matchesKnownFreeQuestion))
-        assertEquals(FreePracticeOrigin.NONE,
+        assertEquals(FreePracticeOrigin.LEGACY_UNVERIFIED,
             resumedFreePracticeOrigin(oldSnapshot, Track.DECK_OIC_NW) { _, _ -> false })
+        assertEquals(FreePracticeOrigin.LEGACY_UNVERIFIED,
+            resumedFreePracticeOrigin(oldSnapshot.copy(hasFreeSourceMetadata = true, masteryLocalOnly = true),
+                Track.DECK_OIC_NW) { _, _ -> false })
+        assertEquals(FreePracticeOrigin.LEGACY_UNVERIFIED,
+            resumedFreePracticeOrigin(oldSnapshot.copy(hasFreeSourceMetadata = true, isCrpMode = true),
+                Track.DECK_OIC_NW) { _, _ -> false })
+        // Licensed GMDSS CRP can contain more than the restricted free pool.
+        // Such sessions must keep local mastery even when free access is denied.
+        assertEquals(FreePracticeOrigin.LEGACY_UNVERIFIED,
+            resumedFreePracticeOrigin(oldSnapshot.copy(
+                track = Track.GMDSS_GOC.name, hasFreeSourceMetadata = true,
+                isCrpMode = true, isOperationalReview = false
+            ), Track.GMDSS_GOC) { _, _ -> false })
         assertEquals(FreePracticeOrigin.NONE,
             resumedFreePracticeOrigin(oldSnapshot.copy(mode = "MOCK"), Track.DECK_OIC_NW, matchesKnownFreeQuestion))
     }

@@ -182,7 +182,8 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
     val questionMastery = QuestionMasteryStore.state
 
     val isFreeMasteryPractice: Boolean
-        get() = _isCrpMode.value || (_selectedTrack.value == Track.GMDSS_GOC && _lastPracticeDrillConfig?.isOperationalReview == true)
+        get() = currentActiveSessionId == legacyUnverifiedMasterySessionId ||
+            _isCrpMode.value || (_selectedTrack.value == Track.GMDSS_GOC && _lastPracticeDrillConfig?.isOperationalReview == true)
 
     fun toggleQuestionMastery(question: Question, owner: String?) =
         changeQuestionMastery(owner, question.masteryKey(free = isFreeMasteryPractice), null)
@@ -3930,6 +3931,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                     }
                 } else FreePracticeOrigin.NONE
                 _isCrpMode.value = freeOrigin == FreePracticeOrigin.CRP
+                legacyUnverifiedMasterySessionId = if (freeOrigin == FreePracticeOrigin.LEGACY_UNVERIFIED) snapshot.sessionId else null
                 _activePartLabel.value = snapshot.selectedPart?.let { "Part $it" }
                 _lastPracticeDrillConfig = PracticeDrillConfig(
                     track = trackEnum,
@@ -4099,6 +4101,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
     }
 
     private var currentActiveSessionId: String = java.util.UUID.randomUUID().toString()
+    private var legacyUnverifiedMasterySessionId: String? = null
 
     private fun resolveQuestionsForSession(track: Track, qIdList: List<String>, competenceId: String? = null): List<Question> {
         val context = getApplication<Application>()
@@ -4167,7 +4170,8 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             intensiveQueueIds = queueIds,
             isCrpMode = mode == QuizMode.PRACTICE && _isCrpMode.value,
             isOperationalReview = mode == QuizMode.PRACTICE && _lastPracticeDrillConfig?.isOperationalReview == true,
-            selectedPart = _activePartLabel.value?.substringAfterLast(' ')?.toIntOrNull()
+            selectedPart = _activePartLabel.value?.substringAfterLast(' ')?.toIntOrNull(),
+            masteryLocalOnly = mode == QuizMode.PRACTICE && currentActiveSessionId == legacyUnverifiedMasterySessionId
         )
         ActiveSessionSnapshotManager.saveSnapshot(getApplication(), snapshot)
         notifySnapshotChanged()

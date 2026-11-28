@@ -11,8 +11,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
 class ActiveSessionSnapshotMasteryTest {
     @Test
     fun legacySessionWithoutFreeSourceFlagsRemainsDetectableAfterLoading() {
@@ -40,6 +42,7 @@ class ActiveSessionSnapshotMasteryTest {
             assertFalse(restored.hasFreeSourceMetadata)
             assertFalse(restored.isCrpMode)
             assertFalse(restored.isOperationalReview)
+            assertFalse(restored.masteryLocalOnly)
         } finally {
             file.delete()
             ActiveSessionSnapshotManager.deleteSnapshot(context, snapshot.track)

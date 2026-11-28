@@ -45,8 +45,9 @@ object LearningProgressSyncAdapter {
             QuestionMasteryStore.mergeCloud(context, owner, raw)
         } catch (error: IllegalArgumentException) {
             if (error.message?.startsWith("Mastery cloud capacity reached;") != true) throw error
-            // SQL preserves existing cloud mastery when the field is absent/null.
-            null
+            // Reuse verified cloud mastery to avoid unnecessary server revisions;
+            // when absent, SQL preserves the existing value on older snapshots.
+            raw
         }
 
     /** Fingerprint just locally persisted study collections, never session tokens
