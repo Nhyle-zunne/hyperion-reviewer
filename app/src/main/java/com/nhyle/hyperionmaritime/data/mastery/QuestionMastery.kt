@@ -50,3 +50,8 @@ internal fun <T> practiceQuestionRange(questions: List<T>, startItem: Int, endIt
     val fromIndex = (startItem - 1).coerceIn(0, questions.lastIndex)
     return questions.subList(fromIndex, endItem.coerceIn(fromIndex + 1, questions.size))
 }
+
+internal fun Question.matchesFreePracticeQuestion(source: Question): Boolean =
+    options.sorted() == source.options.sorted() &&
+        options.getOrNull(correctAnswerIndex) == source.options.getOrNull(source.correctAnswerIndex) &&
+        copy(options = source.options, correctAnswerIndex = source.correctAnswerIndex) == source

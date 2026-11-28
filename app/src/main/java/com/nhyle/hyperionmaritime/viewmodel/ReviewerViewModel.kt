@@ -60,6 +60,7 @@ import com.nhyle.hyperionmaritime.data.auth.SupabaseAccountManager
 import com.nhyle.hyperionmaritime.data.mastery.MasteryQuestionKey
 import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
 import com.nhyle.hyperionmaritime.data.mastery.masteryKey
+import com.nhyle.hyperionmaritime.data.mastery.matchesFreePracticeQuestion
 import com.nhyle.hyperionmaritime.data.mastery.practiceQuestionRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -4074,9 +4075,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         ).associateBy { it.id }
         return snapshot.questions.all { question ->
             val source = free[question.id] ?: return@all false
-            question.options.sorted() == source.options.sorted() &&
-                question.options.getOrNull(question.correctAnswerIndex) == source.options.getOrNull(source.correctAnswerIndex) &&
-                question.copy(options = source.options, correctAnswerIndex = source.correctAnswerIndex) == source
+            question.matchesFreePracticeQuestion(source)
         }
     }
 

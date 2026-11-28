@@ -1,5 +1,7 @@
 package com.nhyle.hyperionmaritime.data.mastery
 
+import com.nhyle.hyperionmaritime.data.model.Difficulty
+import com.nhyle.hyperionmaritime.data.model.Question
 import com.nhyle.hyperionmaritime.data.model.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +38,19 @@ class QuestionMasteryTest {
         assertEquals(listOf("second", "third"), practiceQuestionRange(pool, 2, 3))
         assertEquals(listOf("fourth"), practiceQuestionRange(pool, 4, 100))
         assertEquals(pool, practiceQuestionRange(pool, 1, null))
-        assertEquals(emptyList<String>(), practiceQuestionRange(emptyList(), 1, 3))
+        assertEquals(emptyList<String>(), practiceQuestionRange(emptyList<String>(), 1, 3))
+    }
+
+    @Test
+    fun freeSnapshotRetainsShuffleButCannotReplaceAuthorizedContent() {
+        val source = Question(
+            "D-F1-C1-014", Track.DECK_OIC_NW, "F1", "C1", "Navigation",
+            "What heading?", listOf("North", "East"), 0, "Use the bearing.", Difficulty.EASY
+        )
+        val shuffled = source.copy(options = listOf("East", "North"), correctAnswerIndex = 1)
+        assertTrue(shuffled.matchesFreePracticeQuestion(source))
+        assertFalse(shuffled.copy(correctAnswerIndex = 0).matchesFreePracticeQuestion(source))
+        assertFalse(shuffled.copy(explanation = "Different content").matchesFreePracticeQuestion(source))
+        assertFalse(shuffled.copy(track = Track.GMDSS_GOC).matchesFreePracticeQuestion(source))
     }
 }
