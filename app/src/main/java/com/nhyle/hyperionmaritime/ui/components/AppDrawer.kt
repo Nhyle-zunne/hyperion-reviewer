@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Gavel
@@ -334,6 +335,16 @@ fun HyperionDrawerContent(
                                     onCloseDrawer()
                                     viewModel.triggerPaywall(selectedTrack)
                                 }
+                            }
+                        )
+
+                        DrawerNavRow(
+                            label = "MASTERED QUESTIONS",
+                            icon = Icons.Default.CheckCircle,
+                            isSelected = currentScreen is Screen.MasteredQuestions,
+                            onClick = {
+                                onCloseDrawer()
+                                viewModel.navigateTo(Screen.MasteredQuestions)
                             }
                         )
 

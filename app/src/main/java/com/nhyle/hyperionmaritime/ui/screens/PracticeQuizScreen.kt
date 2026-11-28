@@ -80,7 +80,7 @@ import com.nhyle.hyperionmaritime.ui.components.MaritimeDifficultyBadge
 import com.nhyle.hyperionmaritime.ui.components.KeywordQuestionEditor
 import com.nhyle.hyperionmaritime.ui.components.rememberKeywordEditorState
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
-import com.nhyle.hyperionmaritime.ui.components.QuestionBookmarkButton
+import com.nhyle.hyperionmaritime.ui.components.PracticeQuestionActions
 import com.nhyle.hyperionmaritime.ui.components.QuestionSettingsMenu
 import com.nhyle.hyperionmaritime.ui.components.OptionCard
 import com.nhyle.hyperionmaritime.ui.components.QuestionAttemptStatsCard
@@ -306,7 +306,7 @@ private fun IntensiveDrillScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { showExitDialog = true },
                         modifier = Modifier.testTag("exit_intensive_drill_button")
@@ -354,10 +354,7 @@ private fun IntensiveDrillScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    QuestionBookmarkButton(
-                        isBookmarked = isBookmarked,
-                        onClick = { viewModel.toggleBookmark(currentQuestion.id) }
-                    )
+                    PracticeQuestionActions(viewModel, currentQuestion, isBookmarked)
                     QuestionSettingsMenu(viewModel = viewModel, showDrillAutomations = true)
                 }
             }
@@ -791,7 +788,7 @@ private fun StandardDrillScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = { showExitDialog = true },
                         modifier = Modifier.testTag("exit_drill_button")
@@ -822,10 +819,7 @@ private fun StandardDrillScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    QuestionBookmarkButton(
-                        isBookmarked = isBookmarked,
-                        onClick = { viewModel.toggleBookmark(question.id) }
-                    )
+                    PracticeQuestionActions(viewModel, question, isBookmarked)
                     QuestionSettingsMenu(viewModel = viewModel, showDrillAutomations = true)
                 }
             }

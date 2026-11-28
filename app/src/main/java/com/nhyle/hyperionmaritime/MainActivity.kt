@@ -412,6 +412,10 @@ fun HyperionApp(viewModel: ReviewerViewModel) {
                         viewModel = viewModel,
                         onOpenDrawer = { viewModel.openDrawer() }
                     )
+                    is Screen.MasteredQuestions -> MasteredQuestionsScreen(
+                        viewModel = viewModel,
+                        onOpenDrawer = { viewModel.openDrawer() }
+                    )
                     is Screen.Bookmarks -> BookmarksScreen(
                         viewModel = viewModel,
                         onOpenDrawer = { viewModel.openDrawer() }
