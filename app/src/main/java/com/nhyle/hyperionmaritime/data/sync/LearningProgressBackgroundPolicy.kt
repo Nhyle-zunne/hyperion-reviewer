@@ -10,6 +10,11 @@ internal object LearningProgressBackgroundPolicy {
     const val REMOTE_REFRESH_INTERVAL_MS = 60 * 60 * 1000L
     const val RECENT_SUCCESS_COOLDOWN_MS = 5 * 60 * 1000L
 
+    /** A server-verified never-licensed owner should not retry cloud progress
+     * uploads hourly. A different owner must never inherit this suppression. */
+    fun isKnownIneligibleOwner(rejectedOwnerId: String?, currentOwnerId: String): Boolean =
+        currentOwnerId.isNotBlank() && rejectedOwnerId == currentOwnerId
+
     /**
      * Prevents redundant immediate retry/workmanager follow-ups. Dirty progress
      * always bypasses the five-minute cooldown, even if the prior sync was
