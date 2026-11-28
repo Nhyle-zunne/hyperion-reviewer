@@ -179,8 +179,11 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
     val questionMastery = QuestionMasteryStore.state
 
+    val isFreeMasteryPractice: Boolean
+        get() = _isCrpMode.value || (_selectedTrack.value == Track.GMDSS_GOC && _lastPracticeDrillConfig?.isOperationalReview == true)
+
     fun toggleQuestionMastery(question: Question, owner: String?) =
-        changeQuestionMastery(owner, question.masteryKey(), null)
+        changeQuestionMastery(owner, question.masteryKey(free = isFreeMasteryPractice), null)
 
     fun removeQuestionMastery(owner: String?, key: MasteryQuestionKey) =
         changeQuestionMastery(owner, key, false)
@@ -3330,7 +3333,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         val pool = practiceQuestionPool(competenceId, selectedPart, isCrpMode, isOperationalReview)
         val range = if (isCrpMode) pool else practiceQuestionRange(pool, startItem, endItem)
         val scopedPool = if (skipMastered && !_isMTestMDrillActive.value) {
-            range.filterNot { it.masteryKey() in mastered }
+            range.filterNot { it.masteryKey(free = isFreeReviewer) in mastered }
         } else range
         if (skipMastered && scopedPool.isEmpty()) {
             android.widget.Toast.makeText(

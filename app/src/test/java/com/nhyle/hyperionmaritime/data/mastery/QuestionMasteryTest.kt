@@ -32,6 +32,7 @@ class QuestionMasteryTest {
         )
         assertEquals("local:O-F1-C7-001", example.masteryKey().questionId)
         assertEquals("D-F1-C7-001", example.copy(explanation = "Published explanation").masteryKey().questionId)
+        assertEquals("local:free:O-F1-C7-001", example.copy(explanation = "Published explanation").masteryKey(free = true).questionId)
         val c9 = example.copy(
             id = "O-F1-C9-001", competenceId = "C9",
             explanation = "Under steady headway, hydrodynamic effects dictate ship manoeuvrability and pivot point location."

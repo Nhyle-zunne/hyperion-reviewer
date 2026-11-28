@@ -42,7 +42,7 @@ internal fun PracticeQuestionActions(
         return
     }
     val state by viewModel.questionMastery.collectAsState()
-    val mastered = question.masteryKey() in state.mastered
+    val mastered = question.masteryKey(free = viewModel.isFreeMasteryPractice) in state.mastered
     Row(verticalAlignment = Alignment.CenterVertically) {
         StudyAction(
             label = "BOOKMARK",

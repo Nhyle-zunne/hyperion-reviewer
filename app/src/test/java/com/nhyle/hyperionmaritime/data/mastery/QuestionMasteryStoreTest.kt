@@ -21,7 +21,7 @@ class QuestionMasteryStoreTest {
     private val second = MasteryQuestionKey(Track.GMDSS_GOC, "G-C1-P10-004")
 
     @Test
-    fun retainsPreviouslyMasteredQuestionsAndWritesOnlyLocalSelections() {
+    fun retainsTimestampsAndUnmarksForCrossDeviceMerging() {
         val owner = "legacy-owner"
         prefs.edit().putString(owner, """
             [
@@ -35,9 +35,11 @@ class QuestionMasteryStoreTest {
         assertTrue(QuestionMasteryStore.edit(context, owner, second))
         assertTrue(QuestionMasteryStore.edit(context, owner, first, mastered = false))
         val stored = JSONArray(prefs.getString(owner, "[]"))
-        assertEquals(1, stored.length())
-        assertEquals(second.questionId, stored.getJSONObject(0).getString("question_id"))
-        assertFalse(stored.getJSONObject(0).has("dirty"))
+        assertEquals(2, stored.length())
+        val firstMark = (0 until stored.length()).map { stored.getJSONObject(it) }.first { it.getString("question_id") == first.questionId }
+        assertFalse(firstMark.getBoolean("mastered"))
+        assertTrue(firstMark.getLong("changed_at_ms") > 1L)
+        assertFalse(firstMark.has("dirty"))
 
         QuestionMasteryStore.open(context, null)
         QuestionMasteryStore.open(context, owner)
@@ -60,5 +62,30 @@ class QuestionMasteryStoreTest {
         assertEquals(setOf(first), QuestionMasteryStore.state.value.mastered)
         QuestionMasteryStore.open(context, "second-owner")
         assertEquals(setOf(second), QuestionMasteryStore.state.value.mastered)
+    }
+
+    @Test
+    fun mergesOtherDeviceMarksAndPreservesNewerOfflineUnmarks() {
+        val owner = "sync-owner"
+        QuestionMasteryStore.open(context, owner)
+        assertTrue(QuestionMasteryStore.edit(context, owner, first))
+        val local = JSONArray(QuestionMasteryStore.cloudSnapshot(context, owner))
+        val changedAt = local.getJSONObject(0).getLong("changed_at_ms")
+        val fromOtherDevice = JSONArray().put(org.json.JSONObject()
+            .put("track_id", first.track.name).put("question_id", first.questionId)
+            .put("mastered", false).put("changed_at_ms", changedAt + 10L))
+        QuestionMasteryStore.mergeCloud(context, owner, fromOtherDevice.toString())
+        assertFalse(first in QuestionMasteryStore.state.value.mastered)
+        QuestionMasteryStore.mergeCloud(context, owner, local.toString())
+        assertFalse(first in QuestionMasteryStore.state.value.mastered)
+        assertFalse(JSONArray(QuestionMasteryStore.cloudSnapshot(context, owner)).getJSONObject(0).getBoolean("mastered"))
+    }
+
+    @Test
+    fun neverExportsLocalFreeMarks() {
+        val owner = "free-owner"
+        QuestionMasteryStore.open(context, owner)
+        assertTrue(QuestionMasteryStore.edit(context, owner, MasteryQuestionKey(Track.DECK_OIC_NW, "local:free:1")))
+        assertEquals(0, JSONArray(QuestionMasteryStore.cloudSnapshot(context, owner)).length())
     }
 }

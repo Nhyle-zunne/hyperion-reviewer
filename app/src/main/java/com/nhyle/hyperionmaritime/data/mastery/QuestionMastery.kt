@@ -27,7 +27,8 @@ internal fun canonicalMasteryQuestionId(track: Track, nativeId: String): String?
     return "$canonicalPrefix-${number.toString().padStart(3, '0')}"
 }
 
-internal fun Question.masteryKey(): MasteryQuestionKey {
+internal fun Question.masteryKey(free: Boolean = false): MasteryQuestionKey {
+    if (free) return MasteryQuestionKey(track, "local:free:$id")
     // Older Deck repositories reuse the published ID format for these built-in examples.
     val fallbackDeckExample = track == Track.DECK_OIC_NW && when (competenceId) {
         "C5" -> id.startsWith("O-F1-C5-") && topic == "Emergency Ship Handling & SAR"

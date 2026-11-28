@@ -328,7 +328,7 @@ fun PracticeConfigScreen(
             val scope = if (isCrpMode) pool else practiceQuestionRange(
                 pool, if (showFixedPool) 1 else startItem, if (showFixedPool) maxAvailable else endItem
             )
-            scope.count { it.masteryKey() !in mastery.mastered }
+            scope.count { it.masteryKey(free = isCrpMode || isGmdssOpReview) !in mastery.mastered }
         }
     } else null
 

@@ -440,7 +440,7 @@ object SupabaseAccountManager {
                 last > 0L && now >= last &&
                 now - last < LearningProgressBackgroundPolicy.RECENT_SUCCESS_COOLDOWN_MS) {
                 val currentHash = runCatching {
-                    LearningProgressSyncAdapter.localStorageFingerprint(appContext)
+                    LearningProgressSyncAdapter.localStorageFingerprint(appContext, saved.userId)
                 }.getOrNull()
                 if (currentHash != null && LearningProgressBackgroundPolicy.canSkipRecentSync(
                         currentHash,
@@ -476,7 +476,7 @@ object SupabaseAccountManager {
         // of the last sync could be silently deferred by WorkManager.
         // Recheck under the synchronization mutex to handle concurrent edits.
         val beforeHash = runCatching {
-            LearningProgressSyncAdapter.localStorageFingerprint(context)
+            LearningProgressSyncAdapter.localStorageFingerprint(context, session.userId)
         }.getOrNull()
         if (enforceBackgroundCooldown &&
             prefs.getString("owner_user_id", null) == session.userId &&
@@ -507,7 +507,7 @@ object SupabaseAccountManager {
                 prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), session.userId
             )) return@withLock result
         val afterHash = runCatching {
-            LearningProgressSyncAdapter.localStorageFingerprint(context)
+            LearningProgressSyncAdapter.localStorageFingerprint(context, session.userId)
         }.getOrNull()
         // Persist the cooldown only after full cloud/Room sync succeeds.
         // Do not cache a fingerprint if local data changed mid-request.
@@ -567,7 +567,7 @@ object SupabaseAccountManager {
         // so the no-op comparison cannot accidentally compare the object to itself.
         val remoteStorage = remoteSnapshot?.optJSONObject("storage")
         val initialMergedSnapshot = BookmarkCloudPolicy.project(LearningProgressSyncAdapter.mergeNativeIntoSnapshot(
-            context, remoteSnapshot?.let { JSONObject(it.toString()) }
+            context, remoteSnapshot?.let { JSONObject(it.toString()) }, session.userId
         ))
         val mergedStorage = initialMergedSnapshot.optJSONObject("storage")
         // Ignore JSON object key-order/formatting differences in Zustand's
@@ -575,8 +575,8 @@ object SupabaseAccountManager {
         // session order, bookmarks or other actual study data.
         if (remoteSnapshot != null &&
             LearningProgressStorageComparator.sameStorage(remoteStorage, mergedStorage)) {
-            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(remoteSnapshot))
-            return "Bookmarks are already synchronized across your signed-in devices."
+            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(remoteSnapshot), session.userId)
+            return "Bookmarks and mastered questions are already synchronized across your signed-in devices."
         }
 
         // A version conflict means another signed-in device changed the snapshot
@@ -586,7 +586,7 @@ object SupabaseAccountManager {
                 initialMergedSnapshot
             } else {
                 BookmarkCloudPolicy.project(LearningProgressSyncAdapter.mergeNativeIntoSnapshot(
-                    context, remoteSnapshot?.let { JSONObject(it.toString()) }
+                    context, remoteSnapshot?.let { JSONObject(it.toString()) }, session.userId
                 ))
             }
             // A write or conflict may change the cloud copy; never confirm against
@@ -611,7 +611,7 @@ object SupabaseAccountManager {
                 }
                 val sanitizedSnapshot = writeResponse.optJSONObject("data")
                 if (sanitizedSnapshot != null) {
-                    LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(sanitizedSnapshot))
+                    LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(sanitizedSnapshot), session.userId)
                     cloudSnapshotApplied = true
                 }
                 saved = true
@@ -644,9 +644,9 @@ object SupabaseAccountManager {
         // Keep the authenticated read-back fallback for older server deployments.
         if (!cloudSnapshotApplied) {
             val verifiedResponse = readLearningProgress(session, allowCached = false)
-            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(verifiedResponse.optJSONObject("data")))
+            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(verifiedResponse.optJSONObject("data")), session.userId)
         }
-        return "Bookmarks synchronized across your signed-in devices. Other study progress stays on this device."
+        return "Bookmarks and mastered questions synchronized across your signed-in devices. Other study progress stays on this device."
     }
 
     private suspend fun syncAndUpdateState(context: Context, initialSession: SupabaseSession) {
