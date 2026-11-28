@@ -14,12 +14,29 @@ class QuestionMasteryTest {
     fun canonicalIdentityMatchesSharedBank() {
         assertEquals("D-F1-C1-014", canonicalMasteryQuestionId(Track.DECK_OIC_NW, "D-F1-C1-014"))
         assertEquals("D-F3-C17-025", canonicalMasteryQuestionId(Track.DECK_OIC_NW, "O-F3-C17-025"))
+        assertEquals("D-F3-C17-025", canonicalMasteryQuestionId(Track.DECK_OIC_NW, "O-F3-C17-٠٢٥"))
         assertEquals("G-C1-P10-004", canonicalMasteryQuestionId(Track.GMDSS_GOC, "C1-P10-4"))
         assertEquals("EW-C1-005", canonicalMasteryQuestionId(Track.ENGINE_OIC_EW, "EW-C1-0005"))
         assertEquals("DM-C7-014", canonicalMasteryQuestionId(Track.DECK_MGT, "DM-C7-0014"))
         assertEquals("EM-C8-1505", canonicalMasteryQuestionId(Track.ENGINE_MGT, "EM-C8-1505"))
         assertNull(canonicalMasteryQuestionId(Track.DECK_MGT, "EW-C1-0005"))
         assertNull(canonicalMasteryQuestionId(Track.DECK_OIC_NW, "FALLBACK-F1-C9-003"))
+    }
+
+    @Test
+    fun builtInDeckExamplesNeverSharePublishedMastery() {
+        val example = Question(
+            "O-F1-C7-001", Track.DECK_OIC_NW, "F1", "C7", "Radiotelephony",
+            "Which message marker?", listOf("Information", "Warning"), 1,
+            "IMO SMCP and INTERCO Visual Signalling standard specification.", Difficulty.EASY
+        )
+        assertFalse(example.masteryKey().isShared)
+        assertEquals("D-F1-C7-001", example.copy(explanation = "Published explanation").masteryKey().questionId)
+        val c9 = example.copy(
+            id = "O-F1-C9-001", competenceId = "C9",
+            explanation = "Under steady headway, hydrodynamic effects dictate ship manoeuvrability and pivot point location."
+        )
+        assertFalse(c9.masteryKey().isShared)
     }
 
     @Test

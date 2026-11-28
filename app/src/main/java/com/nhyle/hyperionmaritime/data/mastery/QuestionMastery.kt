@@ -16,9 +16,9 @@ internal data class MasteryVersion(val mastered: Boolean, val changedAtMillis: L
         MasteryVersion(!mastered, maxOf(now, changedAtMillis + 1))
 }
 
-private val deckBankId = Regex("[DO]-(F[1-3]-C[0-9]+)-([0-9]{3,})")
-private val gmdssBankId = Regex("(C[12]-P[0-9]+)-([0-9]+)")
-private val numberedBankId = Regex("((?:EW|DM|EM)-C[0-9]+)-([0-9]{4,})")
+private val deckBankId = Regex("[DO]-(F[1-3]-C[0-9]+)-([\\p{Nd}]{3,})")
+private val gmdssBankId = Regex("(C[12]-P[0-9]+)-([\\p{Nd}]+)")
+private val numberedBankId = Regex("((?:EW|DM|EM)-C[0-9]+)-([\\p{Nd}]{4,})")
 
 internal fun canonicalMasteryQuestionId(track: Track, nativeId: String): String? {
     val match = when (track) {
@@ -39,9 +39,14 @@ internal fun canonicalMasteryQuestionId(track: Track, nativeId: String): String?
 }
 
 internal fun Question.masteryKey(): MasteryQuestionKey {
-    // These built-in emergency examples share IDs with the published C5 bank.
-    val canonical = canonicalMasteryQuestionId(track, id)
-        ?.takeUnless { id.startsWith("O-F1-C5-") && topic == "Emergency Ship Handling & SAR" }
+    // Older Deck repositories reuse the published ID format for these built-in examples.
+    val fallbackDeckExample = track == Track.DECK_OIC_NW && when (competenceId) {
+        "C5" -> id.startsWith("O-F1-C5-") && topic == "Emergency Ship Handling & SAR"
+        "C7" -> id.startsWith("O-F1-C7-") && explanation == "IMO SMCP and INTERCO Visual Signalling standard specification."
+        "C9" -> id.startsWith("O-F1-C9-") && explanation == "Under steady headway, hydrodynamic effects dictate ship manoeuvrability and pivot point location."
+        else -> false
+    }
+    val canonical = if (fallbackDeckExample) null else canonicalMasteryQuestionId(track, id)
     return MasteryQuestionKey(track, canonical ?: "local:$id")
 }
 
