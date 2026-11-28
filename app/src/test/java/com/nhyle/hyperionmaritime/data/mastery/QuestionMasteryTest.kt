@@ -1,5 +1,6 @@
 package com.nhyle.hyperionmaritime.data.mastery
 
+import com.nhyle.hyperionmaritime.data.local.ActiveSessionSnapshot
 import com.nhyle.hyperionmaritime.data.model.Difficulty
 import com.nhyle.hyperionmaritime.data.model.Question
 import com.nhyle.hyperionmaritime.data.model.Track
@@ -60,5 +61,29 @@ class QuestionMasteryTest {
         assertFalse(shuffled.copy(correctAnswerIndex = 0).matchesFreePracticeQuestion(source))
         assertFalse(shuffled.copy(explanation = "Different content").matchesFreePracticeQuestion(source))
         assertFalse(shuffled.copy(track = Track.GMDSS_GOC).matchesFreePracticeQuestion(source))
+    }
+
+    @Test
+    fun legacyFreeSessionUsesVerifiedPoolWithoutMakingPaidSessionsFree() {
+        val question = Question(
+            "D-F1-C1-014", Track.DECK_OIC_NW, "F1", "C1", "Navigation",
+            "What heading?", listOf("North", "East"), 0, "Use the bearing.", Difficulty.EASY
+        )
+        val oldSnapshot = ActiveSessionSnapshot(
+            sessionId = "old-free", track = Track.DECK_OIC_NW.name,
+            mode = "PRACTICE", competenceOrPart = "C1", questions = listOf(question),
+            selectedAnswers = emptyMap(), firstAttemptStatus = emptyMap(),
+            currentIndex = 0, totalQuestions = 1, hasFreeSourceMetadata = false
+        )
+        val matchesKnownFreeQuestion: (Boolean, Boolean) -> Boolean = { crp, _ -> crp }
+        assertEquals(FreePracticeOrigin.CRP,
+            resumedFreePracticeOrigin(oldSnapshot, Track.DECK_OIC_NW, matchesKnownFreeQuestion))
+        assertEquals("local:free:D-F1-C1-014", question.masteryKey(free = true).questionId)
+        assertEquals(FreePracticeOrigin.NONE,
+            resumedFreePracticeOrigin(oldSnapshot.copy(hasFreeSourceMetadata = true), Track.DECK_OIC_NW, matchesKnownFreeQuestion))
+        assertEquals(FreePracticeOrigin.NONE,
+            resumedFreePracticeOrigin(oldSnapshot, Track.DECK_OIC_NW) { _, _ -> false })
+        assertEquals(FreePracticeOrigin.NONE,
+            resumedFreePracticeOrigin(oldSnapshot.copy(mode = "MOCK"), Track.DECK_OIC_NW, matchesKnownFreeQuestion))
     }
 }

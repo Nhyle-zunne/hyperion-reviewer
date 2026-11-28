@@ -59,9 +59,11 @@ import kotlinx.coroutines.delay
 import com.nhyle.hyperionmaritime.data.auth.SupabaseAccountManager
 import com.nhyle.hyperionmaritime.data.mastery.MasteryQuestionKey
 import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
+import com.nhyle.hyperionmaritime.data.mastery.FreePracticeOrigin
 import com.nhyle.hyperionmaritime.data.mastery.masteryKey
 import com.nhyle.hyperionmaritime.data.mastery.matchesFreePracticeQuestion
 import com.nhyle.hyperionmaritime.data.mastery.practiceQuestionRange
+import com.nhyle.hyperionmaritime.data.mastery.resumedFreePracticeOrigin
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -3922,10 +3924,12 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
             val questions = snapshot.questions
             if (questions.isNotEmpty()) {
-                val resumedFree = _activeQuizMode.value == QuizMode.PRACTICE &&
-                    (snapshot.isCrpMode || (trackEnum == Track.GMDSS_GOC && snapshot.isOperationalReview)) &&
-                    matchesFreePracticePool(snapshot)
-                _isCrpMode.value = resumedFree && snapshot.isCrpMode
+                val freeOrigin = if (_activeQuizMode.value == QuizMode.PRACTICE) {
+                    resumedFreePracticeOrigin(snapshot, trackEnum) { crp, operational ->
+                        matchesFreePracticePool(snapshot.copy(isCrpMode = crp, isOperationalReview = operational))
+                    }
+                } else FreePracticeOrigin.NONE
+                _isCrpMode.value = freeOrigin == FreePracticeOrigin.CRP
                 _activePartLabel.value = snapshot.selectedPart?.let { "Part $it" }
                 _lastPracticeDrillConfig = PracticeDrillConfig(
                     track = trackEnum,
@@ -3933,7 +3937,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                     selectedPart = snapshot.selectedPart,
                     deliveryMode = _activeDrillDeliveryMode.value,
                     isCrpMode = _isCrpMode.value,
-                    isOperationalReview = resumedFree && snapshot.isOperationalReview,
+                    isOperationalReview = freeOrigin == FreePracticeOrigin.OPERATIONAL_REVIEW,
                     isBookmarksMode = _activeQuizMode.value == QuizMode.BOOKMARKS_DRILL,
                     isMistakesMode = _activeQuizMode.value == QuizMode.VAULT_DRILL
                 )

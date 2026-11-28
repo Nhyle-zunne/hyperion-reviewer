@@ -26,7 +26,9 @@ data class ActiveSessionSnapshot(
     val intensiveQueueIds: List<String> = emptyList(),
     val isCrpMode: Boolean = false,
     val isOperationalReview: Boolean = false,
-    val selectedPart: Int? = null
+    val selectedPart: Int? = null,
+    // Older saved sessions predate explicit Free Reviewer provenance.
+    val hasFreeSourceMetadata: Boolean = true
 )
 
 object ActiveSessionSnapshotManager {
@@ -42,8 +44,8 @@ object ActiveSessionSnapshotManager {
                 put("track", snapshot.track)
                 put("mode", snapshot.mode)
                 put("competenceOrPart", snapshot.competenceOrPart)
-                if (snapshot.isCrpMode) put("isCrpMode", true)
-                if (snapshot.isOperationalReview) put("isOperationalReview", true)
+                put("isCrpMode", snapshot.isCrpMode)
+                put("isOperationalReview", snapshot.isOperationalReview)
                 snapshot.selectedPart?.let { put("selectedPart", it) }
                 
                 val qArray = JSONArray()
@@ -292,7 +294,8 @@ object ActiveSessionSnapshotManager {
                 intensiveQueueIds = intensiveQueueIds,
                 isCrpMode = json.optBoolean("isCrpMode"),
                 isOperationalReview = json.optBoolean("isOperationalReview"),
-                selectedPart = json.optInt("selectedPart").takeIf { it > 0 }
+                selectedPart = json.optInt("selectedPart").takeIf { it > 0 },
+                hasFreeSourceMetadata = json.has("isCrpMode") && json.has("isOperationalReview")
             )
         } catch (_: Exception) {
             return null

@@ -3,9 +3,12 @@ package com.nhyle.hyperionmaritime.data.mastery
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.nhyle.hyperionmaritime.data.model.Track
+import com.nhyle.hyperionmaritime.data.sync.LearningProgressSyncAdapter
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,5 +90,19 @@ class QuestionMasteryStoreTest {
         QuestionMasteryStore.open(context, owner)
         assertTrue(QuestionMasteryStore.edit(context, owner, MasteryQuestionKey(Track.DECK_OIC_NW, "local:free:1")))
         assertEquals(0, JSONArray(QuestionMasteryStore.cloudSnapshot(context, owner)).length())
+    }
+
+    @Test
+    fun oversizedMasteryDoesNotBlockOtherProgressAndRemainsOnDevice() {
+        val owner = "large-mastery-owner"
+        val localMarks = JSONArray()
+        repeat(3001) { index ->
+            localMarks.put(JSONObject().put("track_id", Track.DECK_OIC_NW.name)
+                .put("question_id", "D-F1-C1-${(index + 1).toString().padStart(3, '0')}")
+                .put("mastered", true).put("changed_at_ms", index + 1L))
+        }
+        assertTrue(prefs.edit().putString(owner, localMarks.toString()).commit())
+        assertNull(LearningProgressSyncAdapter.mergeMasteryWithinCapacity(context, owner, null))
+        assertEquals(3001, JSONArray(prefs.getString(owner, "[]")).length())
     }
 }

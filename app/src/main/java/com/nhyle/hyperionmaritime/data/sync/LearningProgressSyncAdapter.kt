@@ -39,6 +39,16 @@ object LearningProgressSyncAdapter {
     private const val QUESTION_ATTEMPTS_KEY = "hyperion-question-attempt-history"
     private const val DELETIONS_KEY = "hyperion-progress-deletions"
 
+    /** Keep syncing bookmarks even if the local mastery set exceeds cloud limits. */
+    internal fun mergeMasteryWithinCapacity(context: Context, owner: String, raw: String?): String? =
+        try {
+            QuestionMasteryStore.mergeCloud(context, owner, raw)
+        } catch (error: IllegalArgumentException) {
+            if (error.message?.startsWith("Mastery cloud capacity reached;") != true) throw error
+            // SQL preserves existing cloud mastery when the field is absent/null.
+            null
+        }
+
     /** Fingerprint just locally persisted study collections, never session tokens
      * or volatile transport timestamps. Used only for app-background one-shots. */
     suspend fun localStorageFingerprint(context: Context, owner: String? = QuestionMasteryStore.state.value.owner): String {
@@ -55,7 +65,7 @@ object LearningProgressSyncAdapter {
         val storage = remote?.optJSONObject("storage") ?: JSONObject()
         if (owner != null) {
             val raw = storage.opt("hyperion-mastered").takeUnless { it == JSONObject.NULL } as? String
-            storage.put("hyperion-mastered", QuestionMasteryStore.mergeCloud(appContext, owner, raw))
+            storage.put("hyperion-mastered", mergeMasteryWithinCapacity(appContext, owner, raw) ?: JSONObject.NULL)
         }
         val remoteDeletionLedger = runCatching { JSONObject(storage.optString(DELETIONS_KEY, "{}")) }.getOrNull()
         val deletionLedger = LearningProgressDeletionLedger.merge(appContext, remoteDeletionLedger)
@@ -96,7 +106,7 @@ object LearningProgressSyncAdapter {
         val appContext = context.applicationContext
         if (owner != null) {
             val raw = storage.opt("hyperion-mastered").takeUnless { it == JSONObject.NULL } as? String
-            QuestionMasteryStore.mergeCloud(appContext, owner, raw)
+            mergeMasteryWithinCapacity(appContext, owner, raw)
         }
         val database = HyperionDatabase.getInstance(appContext)
         val remoteDeletionLedger = runCatching { JSONObject(storage.optString(DELETIONS_KEY, "{}")) }.getOrNull()
