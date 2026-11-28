@@ -24,29 +24,19 @@ class QuestionMasteryTest {
     }
 
     @Test
-    fun builtInDeckExamplesNeverSharePublishedMastery() {
+    fun builtInDeckExamplesDoNotInheritPublishedMastery() {
         val example = Question(
             "O-F1-C7-001", Track.DECK_OIC_NW, "F1", "C7", "Radiotelephony",
             "Which message marker?", listOf("Information", "Warning"), 1,
             "IMO SMCP and INTERCO Visual Signalling standard specification.", Difficulty.EASY
         )
-        assertFalse(example.masteryKey().isShared)
+        assertEquals("local:O-F1-C7-001", example.masteryKey().questionId)
         assertEquals("D-F1-C7-001", example.copy(explanation = "Published explanation").masteryKey().questionId)
         val c9 = example.copy(
             id = "O-F1-C9-001", competenceId = "C9",
             explanation = "Under steady headway, hydrodynamic effects dictate ship manoeuvrability and pivot point location."
         )
-        assertFalse(c9.masteryKey().isShared)
-    }
-
-    @Test
-    fun undoWinsAndLocalClockNeverMovesBackwards() {
-        val mastered = MasteryVersion(true, 20)
-        val undone = MasteryVersion(false, 20)
-        assertTrue(undone.isNewerThan(mastered))
-        assertFalse(mastered.isNewerThan(undone))
-        assertEquals(MasteryVersion(false, 21), mastered.toggledAt(10))
-        assertEquals(MasteryVersion(true, 30), undone.toggledAt(30))
+        assertEquals("local:O-F1-C9-001", c9.masteryKey().questionId)
     }
 
     @Test

@@ -62,7 +62,6 @@ import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
 import com.nhyle.hyperionmaritime.data.mastery.masteryKey
 import com.nhyle.hyperionmaritime.data.mastery.matchesFreePracticeQuestion
 import com.nhyle.hyperionmaritime.data.mastery.practiceQuestionRange
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -179,20 +178,6 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
     private val prefs = application.getSharedPreferences("hyperion_prefs", Context.MODE_PRIVATE)
 
     val questionMastery = QuestionMasteryStore.state
-    private var masteryRefresh: kotlinx.coroutines.Job? = null
-
-    fun refreshQuestionMastery() {
-        if (masteryRefresh?.isActive == true) return
-        masteryRefresh = viewModelScope.launch {
-            val context = getApplication<Application>()
-            val owner = withContext(Dispatchers.IO) {
-                SupabaseAccountManager.savedSignedInOwnerId(context).also {
-                    QuestionMasteryStore.open(context, it)
-                }
-            }
-            if (owner != null) syncQuestionMastery(owner, pull = true)
-        }
-    }
 
     fun toggleQuestionMastery(question: Question, owner: String?) =
         changeQuestionMastery(owner, question.masteryKey(), null)
@@ -216,17 +201,6 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                     context, "Could not save this change. Try again.", android.widget.Toast.LENGTH_SHORT
                 ).show()
             }
-            if (changed == true && owner != null) syncQuestionMastery(owner, pull = false)
-        }
-    }
-
-    private suspend fun syncQuestionMastery(owner: String, pull: Boolean) {
-        try {
-            SupabaseAccountManager.syncQuestionMastery(getApplication(), owner, pull)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // Keep pending edits for the next connection or foreground refresh.
         }
     }
 
@@ -795,11 +769,9 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         MaritimeQuestionBank.init(application)
         viewModelScope.launch {
             SupabaseAccountManager.state.collect {
-                val current = questionMastery.value
-                if (!current.ready || current.owner != SupabaseAccountManager.savedSignedInOwnerId(application)) {
-                    masteryRefresh?.cancel()
-                    masteryRefresh = null
-                    refreshQuestionMastery()
+                withContext(Dispatchers.IO) {
+                    val owner = SupabaseAccountManager.savedSignedInOwnerId(application)
+                    QuestionMasteryStore.open(application, owner)
                 }
             }
         }

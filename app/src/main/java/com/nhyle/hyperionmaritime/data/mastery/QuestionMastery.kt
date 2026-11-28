@@ -3,18 +3,7 @@ package com.nhyle.hyperionmaritime.data.mastery
 import com.nhyle.hyperionmaritime.data.model.Question
 import com.nhyle.hyperionmaritime.data.model.Track
 
-data class MasteryQuestionKey(val track: Track, val questionId: String) {
-    internal val isShared: Boolean get() = !questionId.startsWith("local:")
-}
-
-internal data class MasteryVersion(val mastered: Boolean, val changedAtMillis: Long) {
-    fun isNewerThan(other: MasteryVersion): Boolean =
-        changedAtMillis > other.changedAtMillis ||
-            (changedAtMillis == other.changedAtMillis && !mastered && other.mastered)
-
-    fun toggledAt(now: Long): MasteryVersion =
-        MasteryVersion(!mastered, maxOf(now, changedAtMillis + 1))
-}
+data class MasteryQuestionKey(val track: Track, val questionId: String)
 
 private val deckBankId = Regex("[DO]-(F[1-3]-C[0-9]+)-([\\p{Nd}]{3,})")
 private val gmdssBankId = Regex("(C[12]-P[0-9]+)-([\\p{Nd}]+)")
