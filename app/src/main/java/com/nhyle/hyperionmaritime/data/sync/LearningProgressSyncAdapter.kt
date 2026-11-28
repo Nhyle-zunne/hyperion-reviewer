@@ -43,7 +43,7 @@ object LearningProgressSyncAdapter {
     suspend fun localStorageFingerprint(context: Context): String {
         val native = mergeNativeIntoSnapshot(context, null)
         return LearningProgressStorageComparator.storageFingerprint(
-            checkNotNull(native.optJSONObject("storage"))
+            checkNotNull(BookmarkCloudPolicy.project(native).optJSONObject("storage"))
         )
     }
 
