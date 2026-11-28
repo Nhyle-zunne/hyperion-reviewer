@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.items
 import com.nhyle.hyperionmaritime.data.local.DeletedSession
 import com.nhyle.hyperionmaritime.data.local.expirationLabel
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.TextButton
 import com.nhyle.hyperionmaritime.ui.theme.PureWhite
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
@@ -116,6 +115,8 @@ import com.nhyle.hyperionmaritime.ui.theme.PassGreen
 import com.nhyle.hyperionmaritime.ui.theme.PureWhite
 import com.nhyle.hyperionmaritime.ui.theme.SeaCyan
 import com.nhyle.hyperionmaritime.viewmodel.DrillDeliveryMode
+import com.nhyle.hyperionmaritime.data.mastery.masteryKey
+import com.nhyle.hyperionmaritime.data.mastery.practiceQuestionRange
 import com.nhyle.hyperionmaritime.viewmodel.ReviewerViewModel
 import com.nhyle.hyperionmaritime.viewmodel.Screen
 
@@ -315,6 +316,21 @@ fun PracticeConfigScreen(
         startTextFieldValue = clampedStart.toString()
         endTextFieldValue = clampedEnd.toString()
     }
+
+    val allowsMastery = !isBookmarksMode && !isMistakesMode && !isMTestMDrill
+    val mastery by viewModel.questionMastery.collectAsState()
+    var skipMastered by remember(selectedTrack, mastery.owner) { mutableStateOf(false) }
+    val remainingAfterMastery = if (allowsMastery && skipMastered && mastery.ready) {
+        val pool = remember(competenceId, selectedPart, selectedTrack, isCrpMode, isOperationalReview, isTrackLicensed) {
+            viewModel.practiceQuestionPool(competenceId, selectedPart, isCrpMode, isOperationalReview)
+        }
+        remember(pool, startItem, endItem, maxAvailable, mastery.mastered) {
+            val scope = if (isCrpMode) pool else practiceQuestionRange(
+                pool, if (showFixedPool) 1 else startItem, if (showFixedPool) maxAvailable else endItem
+            )
+            scope.count { it.masteryKey() !in mastery.mastered }
+        }
+    } else null
 
     val isNewTrack = selectedTrack == Track.ENGINE_OIC_EW || selectedTrack == Track.DECK_MGT || selectedTrack == Track.ENGINE_MGT
 
@@ -1706,12 +1722,41 @@ fun PracticeConfigScreen(
                 }
             }
 
+            if (allowsMastery) item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Skip mastered questions",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Switch(
+                            checked = skipMastered,
+                            onCheckedChange = { skipMastered = it },
+                            enabled = mastery.ready,
+                            modifier = Modifier.testTag("skip_mastered_questions")
+                        )
+                    }
+                    when {
+                        remainingAfterMastery == 0 -> {
+                            Text("No questions remain in this range.")
+                            TextButton(onClick = { skipMastered = false }) { Text("Use full range") }
+                        }
+                        remainingAfterMastery != null -> Text(
+                            if (remainingAfterMastery == 1) "1 question remaining in this range"
+                            else "$remainingAfterMastery questions remaining in this range"
+                        )
+                    }
+                }
+            }
+
             // Launch Action Button
             item {
                 val launchLabel = when {
                     isBookmarksMode -> "Start Reviewing Bookmarks ($selectedItemCount Items: #$startItem–#$endItem)"
                     isMistakesMode && mistakeCount == 0 -> "No mistakes available for practice"
                     isMistakesMode -> "Start Reviewing Mistakes ($selectedItemCount Items: #$startItem–#$endItem)"
+                    remainingAfterMastery != null -> "Start Reviewing ($remainingAfterMastery)"
                     selectedDeliveryFormat == DrillDeliveryMode.INTENSIVE -> "Start Reviewing (Intensive Mode)"
                     isCrpMode && selectedTrack == Track.DECK_OIC_NW -> "Start Reviewing (MARINA CRP)"
                     isCrpMode -> "Start Reviewing (Standard Review)"
@@ -1756,7 +1801,8 @@ fun PracticeConfigScreen(
                                 shuffleChoices = shuffleChoices,
                                 isCrpMode = isCrpMode,
                                 prioritizeUnseen = prioritizeUnseen,
-                                isOperationalReview = isOperationalReview
+                                isOperationalReview = isOperationalReview,
+                                skipMastered = allowsMastery && skipMastered
                             )
                         }
                     },
@@ -1764,7 +1810,7 @@ fun PracticeConfigScreen(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .testTag("launch_practice_drill_button"),
-                    enabled = !isMistakesMode || mistakeCount > 0,
+                    enabled = (!isMistakesMode || mistakeCount > 0) && remainingAfterMastery != 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PassGreen,
                         contentColor = PureWhite

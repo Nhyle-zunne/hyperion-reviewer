@@ -17,6 +17,8 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.nhyle.hyperionmaritime.BuildConfig
 import com.nhyle.hyperionmaritime.data.billing.BillingManager
 import com.nhyle.hyperionmaritime.data.model.Track
+import com.nhyle.hyperionmaritime.data.mastery.MasteryChange
+import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressReadCache
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressBackgroundPolicy
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressSyncAdapter
@@ -291,7 +293,7 @@ object SupabaseAccountManager {
     fun signOut(context: Context) {
         learningProgressReadCache.clear()
         try {
-            sessionPreferences(context.applicationContext).edit().clear().apply()
+            synchronized(this) { sessionPreferences(context.applicationContext).edit().clear().apply() }
         } catch (_: Exception) {
             // Still clear the separately stored account entitlement cache.
         }
@@ -331,7 +333,7 @@ object SupabaseAccountManager {
             }
 
             withContext(Dispatchers.IO) {
-                sessionPreferences(appContext).edit().clear().commit()
+                synchronized(this@SupabaseAccountManager) { sessionPreferences(appContext).edit().clear().commit() }
                 // Clear only Hyperion account grants. Preserve Google Play Billing's
                 // locally verified subscription cache because Play subscriptions are
                 // owned and managed separately by the user's Google Play account.
@@ -398,6 +400,52 @@ object SupabaseAccountManager {
                 ?: return@withContext null
             if (fresh.userId != LicenseManager.getCurrentAccountUserId(context)) return@withContext null
             fresh.userId to fresh.accessToken
+        }
+
+    private val questionMasterySyncMutex = Mutex()
+
+    internal suspend fun syncQuestionMastery(context: Context, expectedOwner: String, pull: Boolean) =
+        withContext(Dispatchers.IO) {
+            questionMasterySyncMutex.withLock {
+                val saved = readSession(context) ?: return@withLock
+                if (saved.userId != expectedOwner) return@withLock
+                val session = getFreshSession(context, saved, requireActiveOwner = true)
+                fun stillActive(): Boolean = savedSignedInOwnerId(context) == session.userId &&
+                    QuestionMasteryStore.state.value.owner == session.userId
+                if (!stillActive()) return@withLock
+
+                val root = BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1"
+                val acknowledged = mutableListOf<MasteryChange>()
+                var needsPull = pull
+                for (batch in QuestionMasteryStore.pending(session.userId).chunked(500)) {
+                    if (!stillActive()) return@withLock
+                    val changes = JSONArray()
+                    batch.forEach { changes.put(it.toJson()) }
+                    val applied = requestText(
+                        "POST", "$root/rpc/merge_question_mastery", session.accessToken,
+                        JSONObject().put("p_changes", changes)
+                    ).trim().toIntOrNull() ?: throw IOException("Invalid question mastery sync response")
+                    if (applied == batch.size) acknowledged.addAll(batch) else needsPull = true
+                }
+                val remote = mutableListOf<MasteryChange>()
+                if (needsPull) {
+                    var offset = 0
+                    do {
+                        if (!stillActive()) return@withLock
+                        val page = JSONArray(requestText(
+                            "GET",
+                            "$root/question_mastery?select=track_id,question_id,mastered,changed_at_ms" +
+                                "&user_id=eq.${session.userId}&order=track_id.asc,question_id.asc&limit=500&offset=$offset",
+                            session.accessToken
+                        ))
+                        for (index in 0 until page.length()) {
+                            QuestionMasteryStore.parse(page.getJSONObject(index))?.let(remote::add)
+                        }
+                        offset += page.length()
+                    } while (page.length() == 500)
+                }
+                if (stillActive()) QuestionMasteryStore.reconcile(context, session.userId, remote, acknowledged)
+            }
         }
 
     suspend fun refreshLicensedQuestionBanks(context: Context): Map<Track, Int> =
@@ -854,7 +902,9 @@ object SupabaseAccountManager {
         return parseSession(JSONObject(body), fallback = null)
     }
 
-    private fun getFreshSession(context: Context, session: SupabaseSession): SupabaseSession {
+    private fun getFreshSession(
+        context: Context, session: SupabaseSession, requireActiveOwner: Boolean = false
+    ): SupabaseSession {
         if (session.expiresAtMillis > System.currentTimeMillis() + SESSION_REFRESH_MARGIN_MS) {
             return session
         }
@@ -864,7 +914,17 @@ object SupabaseAccountManager {
             url = BuildConfig.SUPABASE_URL.trimEnd('/') + "/auth/v1/token?grant_type=refresh_token",
             jsonBody = payload
         )
-        return parseSession(JSONObject(body), fallback = session).also { storeSession(context, it) }
+        val updated = parseSession(JSONObject(body), fallback = session)
+        if (!requireActiveOwner) return updated.also { storeSession(context, it) }
+        synchronized(this) {
+            val current = readSession(context)
+            if (current?.userId != session.userId || updated.userId != session.userId) {
+                throw IOException("The signed-in account changed.")
+            }
+            if (current.refreshToken != session.refreshToken) return current
+            storeSession(context, updated)
+            return updated
+        }
     }
 
     private fun syncEntitlements(context: Context, session: SupabaseSession): Int {
@@ -918,6 +978,7 @@ object SupabaseAccountManager {
         )
     }
 
+    @Synchronized
     private fun storeSession(context: Context, session: SupabaseSession) {
         sessionPreferences(context).edit()
             .putString("access_token", session.accessToken)
@@ -928,6 +989,7 @@ object SupabaseAccountManager {
             .apply()
     }
 
+    @Synchronized
     private fun readSession(context: Context): SupabaseSession? {
         val prefs = sessionPreferences(context)
         val accessToken = prefs.getString("access_token", null) ?: return null

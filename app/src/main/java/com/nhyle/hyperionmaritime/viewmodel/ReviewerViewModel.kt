@@ -56,6 +56,12 @@ import com.nhyle.hyperionmaritime.data.hype.HypeRedemptionOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import com.nhyle.hyperionmaritime.data.auth.SupabaseAccountManager
+import com.nhyle.hyperionmaritime.data.mastery.MasteryQuestionKey
+import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
+import com.nhyle.hyperionmaritime.data.mastery.masteryKey
+import com.nhyle.hyperionmaritime.data.mastery.practiceQuestionRange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -147,6 +153,7 @@ sealed class Screen {
     object Results : Screen()
     object Vault : Screen()
     object Bookmarks : Screen()
+    object MasteredQuestions : Screen()
     object Search : Screen()
     object History : Screen()
     object FreePractice : Screen() // Free Tier Practice Viewer with sample questions
@@ -169,6 +176,53 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
     private val database = HyperionDatabase.getInstance(application)
     private val repository = ReviewerRepository(database, application)
     private val prefs = application.getSharedPreferences("hyperion_prefs", Context.MODE_PRIVATE)
+
+    val questionMastery = QuestionMasteryStore.state
+    private var masteryRefresh: kotlinx.coroutines.Job? = null
+
+    fun refreshQuestionMastery() {
+        if (masteryRefresh?.isActive == true) return
+        masteryRefresh = viewModelScope.launch {
+            val context = getApplication<Application>()
+            val owner = withContext(Dispatchers.IO) {
+                SupabaseAccountManager.savedSignedInOwnerId(context).also {
+                    QuestionMasteryStore.open(context, it)
+                }
+            }
+            if (owner != null) syncQuestionMastery(owner, pull = true)
+        }
+    }
+
+    fun toggleQuestionMastery(question: Question, owner: String?) =
+        changeQuestionMastery(owner, question.masteryKey(), null)
+
+    fun removeQuestionMastery(owner: String?, key: MasteryQuestionKey) =
+        changeQuestionMastery(owner, key, false)
+
+    private fun changeQuestionMastery(owner: String?, key: MasteryQuestionKey, value: Boolean?) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val changed = withContext(Dispatchers.IO) {
+                if (SupabaseAccountManager.savedSignedInOwnerId(context) != owner) return@withContext false
+                try {
+                    QuestionMasteryStore.edit(context, owner, key, value)
+                } catch (error: IllegalStateException) {
+                    false
+                }
+            }
+            if (changed && owner != null) syncQuestionMastery(owner, pull = false)
+        }
+    }
+
+    private suspend fun syncQuestionMastery(owner: String, pull: Boolean) {
+        try {
+            SupabaseAccountManager.syncQuestionMastery(getApplication(), owner, pull)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep pending edits for the next connection or foreground refresh.
+        }
+    }
 
     private val _marinaExamTargetMillis = MutableStateFlow(prefs.getLong("marina_exam_target_millis", 0L))
     val marinaExamTargetMillis: StateFlow<Long> = _marinaExamTargetMillis.asStateFlow()
@@ -733,6 +787,16 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         LicenseManager.syncBlockedKeys(application)
         LicenseManager.syncTrustedTime(application)
         MaritimeQuestionBank.init(application)
+        viewModelScope.launch {
+            SupabaseAccountManager.state.collect {
+                val current = questionMastery.value
+                if (!current.ready || current.owner != SupabaseAccountManager.savedSignedInOwnerId(application)) {
+                    masteryRefresh?.cancel()
+                    masteryRefresh = null
+                    refreshQuestionMastery()
+                }
+            }
+        }
         loadCurrentLicense(application)
         checkLicenseOnLaunch(application)
         refreshUnlockStates()
@@ -1939,7 +2003,8 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         val isOperationalReview: Boolean = false,
         val requiredPasses: Int = 2,
         val isBookmarksMode: Boolean = false,
-        val isMistakesMode: Boolean = false
+        val isMistakesMode: Boolean = false,
+        val skipMastered: Boolean = false
     )
 
     private var _lastPracticeDrillConfig: PracticeDrillConfig? = null
@@ -3074,8 +3139,12 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         isCrpMode: Boolean = false,
         prioritizeUnseen: Boolean = false,
         seenQuestionIds: Set<String>? = null,
-        isOperationalReview: Boolean = false
+        isOperationalReview: Boolean = false,
+        skipMastered: Boolean = false
     ): kotlinx.coroutines.Job? {
+        val launchTrack = _selectedTrack.value
+        val launchMastery = questionMastery.value
+        if (skipMastered && !launchMastery.ready) return null
         if (!prioritizeUnseen) {
             startConfiguredPracticeInternal(
                 competenceId = competenceId,
@@ -3089,7 +3158,9 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 isCrpMode = isCrpMode,
                 prioritizeUnseen = false,
                 seenIds = emptySet(),
-                isOperationalReview = isOperationalReview
+                isOperationalReview = isOperationalReview,
+                skipMastered = skipMastered,
+                mastered = launchMastery.mastered
             )
             return null
         }
@@ -3107,7 +3178,9 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 isCrpMode = isCrpMode,
                 prioritizeUnseen = true,
                 seenIds = seenQuestionIds,
-                isOperationalReview = isOperationalReview
+                isOperationalReview = isOperationalReview,
+                skipMastered = skipMastered,
+                mastered = launchMastery.mastered
             )
             return null
         }
@@ -3126,15 +3199,22 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             isCrpMode = isCrpMode,
             prioritizeUnseen = true,
             seenIds = localSeen,
-            isOperationalReview = isOperationalReview
+            isOperationalReview = isOperationalReview,
+            skipMastered = skipMastered,
+            mastered = launchMastery.mastered
         )
 
+        val launchedSession = currentActiveSessionId
         return viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val repoSeen = repository.getEncounteredQuestionIds(_selectedTrack.value, competenceId)
+            val repoSeen = repository.getEncounteredQuestionIds(launchTrack, competenceId)
             val allSeen = localSeen + repoSeen
             if (repoSeen.isNotEmpty() && allSeen.size > localSeen.size) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (_currentQuestionIndex.value == 0 && !_isAnswerEvaluated.value && _selectedChoiceIndex.value == null) {
+                    if (_selectedTrack.value == launchTrack && currentActiveSessionId == launchedSession &&
+                        _currentScreen.value is Screen.Quiz && _currentQuestionIndex.value == 0 &&
+                        !_isAnswerEvaluated.value && _selectedChoiceIndex.value == null &&
+                        (!skipMastered || questionMastery.value == launchMastery)
+                    ) {
                         startConfiguredPracticeInternal(
                             competenceId = competenceId,
                             selectedPart = selectedPart,
@@ -3147,7 +3227,9 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                             isCrpMode = isCrpMode,
                             prioritizeUnseen = true,
                             seenIds = allSeen,
-                            isOperationalReview = isOperationalReview
+                            isOperationalReview = isOperationalReview,
+                            skipMastered = skipMastered,
+                            mastered = launchMastery.mastered
                         )
                     }
                 }
@@ -3180,66 +3262,17 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         return list
     }
 
-    internal fun startConfiguredPracticeInternal(
-        competenceId: String? = null,
-        selectedPart: Int? = null,
-        deliveryMode: DrillDeliveryMode = DrillDeliveryMode.STANDARD,
-        questionCount: Int? = null,
-        startItem: Int = 1,
-        endItem: Int? = null,
-        shuffleQuestions: Boolean = false,
-        shuffleChoices: Boolean = true,
-        isCrpMode: Boolean = false,
-        prioritizeUnseen: Boolean = false,
-        seenIds: Set<String> = emptySet(),
-        isOperationalReview: Boolean = false
-    ) {
-        val isFreeReviewer = isCrpMode ||
-            (_selectedTrack.value == Track.GMDSS_GOC && isOperationalReview)
-        if (!isFreeReviewer && !_isMTestMDrillActive.value && !isTrackUnlocked(_selectedTrack.value)) {
-            enforceActivePracticeAccess()
-            triggerPaywall(_selectedTrack.value)
-            return
-        }
-        timerJob?.cancel()
-        currentActiveSessionId = java.util.UUID.randomUUID().toString()
-        _isExamSubmitted.value = false
-        _isCrpMode.value = isCrpMode
-        _activeQuizMode.value = QuizMode.PRACTICE
-        _activeDrillDeliveryMode.value = deliveryMode
-        _activeFunctionId.value = null
-        _activeCompetenceId.value = competenceId
-        val partLabel = if (selectedPart != null) "Part $selectedPart" else null
-        _activePartLabel.value = partLabel
-        if (competenceId != null) sessionCompetenceCache[currentActiveSessionId] = competenceId
-        if (partLabel != null) sessionPartCache[currentActiveSessionId] = partLabel
-        _lastPracticeDrillConfig = PracticeDrillConfig(
-            track = _selectedTrack.value,
-            competenceId = competenceId,
-            selectedPart = selectedPart,
-            deliveryMode = deliveryMode,
-            questionCount = questionCount,
-            startItem = startItem,
-            endItem = endItem,
-            shuffleQuestions = shuffleQuestions,
-            shuffleChoices = shuffleChoices,
-            isCrpMode = isCrpMode,
-            prioritizeUnseen = prioritizeUnseen,
-            isOperationalReview = isOperationalReview
-        )
-        _isShuffled.value = shuffleQuestions
-        _currentQuestionIndex.value = 0
-        _showSubmitDialog.value = false
-        _isPaletteOpen.value = false
-        activeEvaluationAttemptCommittedId = null
-
+    internal fun practiceQuestionPool(
+        competenceId: String?,
+        selectedPart: Int?,
+        isCrpMode: Boolean,
+        isOperationalReview: Boolean,
+        forceFree: Boolean = false
+    ): List<Question> {
         val context = getApplication<Application>()
-        val isLicensed = isTrackUnlocked(_selectedTrack.value) || _isMTestMDrillActive.value
-        val isPro = isLicensed
-
-        val isGmdssOpReview = (_selectedTrack.value == Track.GMDSS_GOC && isOperationalReview && (competenceId == "C1" || competenceId == "C2") && selectedPart == null)
-
-        var questions: List<Question> = if (_isMTestMDrillActive.value) {
+        val isPro = !forceFree && (isTrackUnlocked(_selectedTrack.value) || _isMTestMDrillActive.value)
+        val isGmdssOpReview = isSeededGmdssReview(competenceId, selectedPart, isOperationalReview)
+        return if (_isMTestMDrillActive.value) {
             _activeImportedSheet.value?.questions ?: emptyList()
         } else if (isCrpMode) {
             when (val track = _selectedTrack.value) {
@@ -3285,13 +3318,48 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // 4. Selected question range applied first to establish scopedPool
-        val scopedPool = if (!isCrpMode && endItem != null && endItem >= startItem && questions.isNotEmpty()) {
-            val fromIndex = (startItem - 1).coerceIn(0, questions.size - 1)
-            val toIndex = endItem.coerceIn(fromIndex + 1, questions.size)
-            questions.subList(fromIndex, toIndex)
-        } else {
-            questions
+    }
+
+    private fun isSeededGmdssReview(competenceId: String?, selectedPart: Int?, isOperationalReview: Boolean) =
+        _selectedTrack.value == Track.GMDSS_GOC && isOperationalReview &&
+            (competenceId == "C1" || competenceId == "C2") && selectedPart == null
+
+    internal fun startConfiguredPracticeInternal(
+        competenceId: String? = null,
+        selectedPart: Int? = null,
+        deliveryMode: DrillDeliveryMode = DrillDeliveryMode.STANDARD,
+        questionCount: Int? = null,
+        startItem: Int = 1,
+        endItem: Int? = null,
+        shuffleQuestions: Boolean = false,
+        shuffleChoices: Boolean = true,
+        isCrpMode: Boolean = false,
+        prioritizeUnseen: Boolean = false,
+        seenIds: Set<String> = emptySet(),
+        isOperationalReview: Boolean = false,
+        skipMastered: Boolean = false,
+        mastered: Set<MasteryQuestionKey> = emptySet()
+    ) {
+        val isFreeReviewer = isCrpMode ||
+            (_selectedTrack.value == Track.GMDSS_GOC && isOperationalReview)
+        if (!isFreeReviewer && !_isMTestMDrillActive.value && !isTrackUnlocked(_selectedTrack.value)) {
+            enforceActivePracticeAccess()
+            triggerPaywall(_selectedTrack.value)
+            return
+        }
+        val isPro = isTrackUnlocked(_selectedTrack.value) || _isMTestMDrillActive.value
+        val isGmdssOpReview = isSeededGmdssReview(competenceId, selectedPart, isOperationalReview)
+        val pool = practiceQuestionPool(competenceId, selectedPart, isCrpMode, isOperationalReview)
+        val range = if (isCrpMode) pool else practiceQuestionRange(pool, startItem, endItem)
+        val scopedPool = if (skipMastered && !_isMTestMDrillActive.value) {
+            range.filterNot { it.masteryKey() in mastered }
+        } else range
+        if (skipMastered && scopedPool.isEmpty()) {
+            android.widget.Toast.makeText(
+                getApplication(), "No questions remain. Turn off Skip mastered questions to use the full range.",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
         }
 
         val requestedCount = if (questionCount != null && questionCount > 0) {
@@ -3301,7 +3369,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         }
 
         // 5 & 6. Seen/unseen classification, selection and ordering
-        questions = com.nhyle.hyperionmaritime.data.repository.QuestionSelectionDispatcher.selectQuestions(
+        var questions = com.nhyle.hyperionmaritime.data.repository.QuestionSelectionDispatcher.selectQuestions(
             eligiblePool = scopedPool,
             requestedCount = requestedCount,
             seenQuestionIds = seenIds,
@@ -3317,6 +3385,39 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             triggerPaywall(_selectedTrack.value)
             return
         }
+
+        timerJob?.cancel()
+        currentActiveSessionId = java.util.UUID.randomUUID().toString()
+        _isExamSubmitted.value = false
+        _isCrpMode.value = isCrpMode
+        _activeQuizMode.value = QuizMode.PRACTICE
+        _activeDrillDeliveryMode.value = deliveryMode
+        _activeFunctionId.value = null
+        _activeCompetenceId.value = competenceId
+        val partLabel = if (selectedPart != null) "Part $selectedPart" else null
+        _activePartLabel.value = partLabel
+        if (competenceId != null) sessionCompetenceCache[currentActiveSessionId] = competenceId
+        if (partLabel != null) sessionPartCache[currentActiveSessionId] = partLabel
+        _lastPracticeDrillConfig = PracticeDrillConfig(
+            track = _selectedTrack.value,
+            competenceId = competenceId,
+            selectedPart = selectedPart,
+            deliveryMode = deliveryMode,
+            questionCount = questionCount,
+            startItem = startItem,
+            endItem = endItem,
+            shuffleQuestions = shuffleQuestions,
+            shuffleChoices = shuffleChoices,
+            isCrpMode = isCrpMode,
+            prioritizeUnseen = prioritizeUnseen,
+            isOperationalReview = isOperationalReview,
+            skipMastered = skipMastered
+        )
+        _isShuffled.value = shuffleQuestions
+        _currentQuestionIndex.value = 0
+        _showSubmitDialog.value = false
+        _isPaletteOpen.value = false
+        activeEvaluationAttemptCommittedId = null
 
         if (shuffleChoices) {
             questions = questions.map { q ->
@@ -3829,6 +3930,8 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             _activeQuizMode.value = when {
                 isMock -> QuizMode.MOCK_EXAM
                 isMistakes -> QuizMode.MISTAKES
+                snapshot.mode == QuizMode.BOOKMARKS_DRILL.name -> QuizMode.BOOKMARKS_DRILL
+                snapshot.mode == QuizMode.VAULT_DRILL.name -> QuizMode.VAULT_DRILL
                 else -> QuizMode.PRACTICE
             }
             _activeCompetenceId.value = if (isMistakes) "MISTAKES" else snapshot.competenceOrPart.ifBlank { null }
@@ -3838,6 +3941,21 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
             val questions = snapshot.questions
             if (questions.isNotEmpty()) {
+                val resumedFree = _activeQuizMode.value == QuizMode.PRACTICE &&
+                    (snapshot.isCrpMode || (trackEnum == Track.GMDSS_GOC && snapshot.isOperationalReview)) &&
+                    matchesFreePracticePool(snapshot)
+                _isCrpMode.value = resumedFree && snapshot.isCrpMode
+                _activePartLabel.value = snapshot.selectedPart?.let { "Part $it" }
+                _lastPracticeDrillConfig = PracticeDrillConfig(
+                    track = trackEnum,
+                    competenceId = _activeCompetenceId.value,
+                    selectedPart = snapshot.selectedPart,
+                    deliveryMode = _activeDrillDeliveryMode.value,
+                    isCrpMode = _isCrpMode.value,
+                    isOperationalReview = resumedFree && snapshot.isOperationalReview,
+                    isBookmarksMode = _activeQuizMode.value == QuizMode.BOOKMARKS_DRILL,
+                    isMistakesMode = _activeQuizMode.value == QuizMode.VAULT_DRILL
+                )
                 _activeQuestions.value = questions
                 val qMap = questions.associateBy { it.id }
                 val userAnswers = snapshot.selectedAnswers.mapValues { (qid, sel) ->
@@ -3941,6 +4059,19 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                     resumeIncompleteExamRecord(incomplete)
                 }
             }
+        }
+    }
+
+    private fun matchesFreePracticePool(snapshot: ActiveSessionSnapshot): Boolean {
+        val free = practiceQuestionPool(
+            snapshot.competenceOrPart.ifBlank { null }, snapshot.selectedPart,
+            snapshot.isCrpMode, snapshot.isOperationalReview, forceFree = true
+        ).associateBy { it.id }
+        return snapshot.questions.all { question ->
+            val source = free[question.id] ?: return@all false
+            question.options.sorted() == source.options.sorted() &&
+                question.options.getOrNull(question.correctAnswerIndex) == source.options.getOrNull(source.correctAnswerIndex) &&
+                question.copy(options = source.options, correctAnswerIndex = source.correctAnswerIndex) == source
         }
     }
 
@@ -4050,7 +4181,10 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             timestamp = System.currentTimeMillis(),
             deliveryMode = if (isIntensive) "INTENSIVE" else "STANDARD",
             clearedCount = clearedCount,
-            intensiveQueueIds = queueIds
+            intensiveQueueIds = queueIds,
+            isCrpMode = mode == QuizMode.PRACTICE && _isCrpMode.value,
+            isOperationalReview = mode == QuizMode.PRACTICE && _lastPracticeDrillConfig?.isOperationalReview == true,
+            selectedPart = _activePartLabel.value?.substringAfterLast(' ')?.toIntOrNull()
         )
         ActiveSessionSnapshotManager.saveSnapshot(getApplication(), snapshot)
         notifySnapshotChanged()
@@ -5071,7 +5205,8 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                     shuffleChoices = config.shuffleChoices,
                     isCrpMode = config.isCrpMode,
                     prioritizeUnseen = config.prioritizeUnseen,
-                    isOperationalReview = config.isOperationalReview
+                    isOperationalReview = config.isOperationalReview,
+                    skipMastered = config.skipMastered
                 )
             }
         } else if (_activeCompetenceId.value != null || _activePartLabel.value != null) {

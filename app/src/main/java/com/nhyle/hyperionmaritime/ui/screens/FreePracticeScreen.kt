@@ -23,11 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +50,7 @@ import com.nhyle.hyperionmaritime.ui.components.OptionCard
 import com.nhyle.hyperionmaritime.ui.components.SpaghettiProgressBar
 import com.nhyle.hyperionmaritime.ui.theme.LocalSpaghettiColors
 import com.nhyle.hyperionmaritime.viewmodel.ReviewerViewModel
+import com.nhyle.hyperionmaritime.ui.components.PracticeQuestionActions
 import com.nhyle.hyperionmaritime.viewmodel.Screen
 
 /**
@@ -147,13 +145,7 @@ fun FreePracticeScreen(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    IconButton(onClick = { viewModel.toggleBookmark(question.id) }) {
-                        Icon(
-                            imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = "Bookmark",
-                            tint = if (isBookmarked) colors.accent else colors.foreground
-                        )
-                    }
+                    PracticeQuestionActions(viewModel, question, isBookmarked)
                 }
             }
 

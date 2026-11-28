@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
     private var updateDialog: AlertDialog? = null
     private var updateConnectivity: ConnectivityManager? = null
     private var updateNetworkRegistered = false
+    private var masteryOnline = false
     private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (::playUpdates.isInitialized) playUpdates.onFlowResult(result.resultCode)
     }
@@ -130,7 +131,10 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyUpdateConnectivity() {
         runOnUiThread {
-            if (::playUpdates.isInitialized) playUpdates.onConnectivityChanged(isOnline(this))
+            val online = isOnline(this)
+            if (::playUpdates.isInitialized) playUpdates.onConnectivityChanged(online)
+            if (online && !masteryOnline) viewModel.refreshQuestionMastery()
+            masteryOnline = online
         }
     }
 
@@ -245,6 +249,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isOnline(this)) viewModel.refreshQuestionMastery()
         BillingManager.getInstance(applicationContext).queryPurchasesOnResume()
     }
 
@@ -409,6 +414,10 @@ fun HyperionApp(viewModel: ReviewerViewModel) {
                         viewModel = viewModel
                     )
                     is Screen.Vault -> VaultScreen(
+                        viewModel = viewModel,
+                        onOpenDrawer = { viewModel.openDrawer() }
+                    )
+                    is Screen.MasteredQuestions -> MasteredQuestionsScreen(
                         viewModel = viewModel,
                         onOpenDrawer = { viewModel.openDrawer() }
                     )
