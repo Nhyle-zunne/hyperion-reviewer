@@ -10,7 +10,8 @@ import org.json.JSONObject
 data class QuestionMasteryState(
     val owner: String? = null,
     val ready: Boolean = false,
-    val mastered: Set<MasteryQuestionKey> = emptySet()
+    val mastered: Set<MasteryQuestionKey> = emptySet(),
+    val storageError: Boolean = false
 )
 
 internal data class MasteryChange(
@@ -35,12 +36,16 @@ internal object QuestionMasteryStore {
         if (mutableState.value.ready && mutableState.value.owner == owner) return
         records = mutableMapOf()
         mutableState.value = QuestionMasteryState(owner = owner)
-        val saved = JSONArray(preferences(context).getString(storageKey(owner), "[]") ?: "[]")
-        for (index in 0 until saved.length()) {
-            val item = saved.getJSONObject(index)
-            parse(item, item.optBoolean("dirty"))?.let { records[it.key] = it }
+        try {
+            val saved = JSONArray(preferences(context).getString(storageKey(owner), "[]") ?: "[]")
+            for (index in 0 until saved.length()) {
+                val item = saved.getJSONObject(index)
+                parse(item, item.optBoolean("dirty"))?.let { records[it.key] = it }
+            }
+            publish(owner)
+        } catch (_: Exception) {
+            mutableState.value = QuestionMasteryState(owner = owner, storageError = true)
         }
-        publish(owner)
     }
 
     @Synchronized

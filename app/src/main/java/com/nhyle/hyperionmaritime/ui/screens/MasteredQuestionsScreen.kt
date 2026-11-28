@@ -33,13 +33,16 @@ fun MasteredQuestionsScreen(viewModel: ReviewerViewModel, onOpenDrawer: () -> Un
     val items = remember(mastery.mastered) {
         mastery.mastered.sortedWith(compareBy({ it.track.ordinal }, { it.questionId }))
     }
-    BackHandler(onBack = viewModel::navigateBack)
+    BackHandler { viewModel.navigateBack() }
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         MaritimeTopBar(title = "Mastered Questions", subtitle = "${items.size} marked", onMenuClick = onOpenDrawer)
         if (!mastery.ready || items.isEmpty()) {
             Text(
-                if (mastery.ready) "Mark a question as mastered during practice to see it here."
-                else "Loading mastered questions…",
+                when {
+                    mastery.storageError -> "Could not read mastered questions on this device."
+                    mastery.ready -> "Mark a question as mastered during practice to see it here."
+                    else -> "Loading mastered questions…"
+                },
                 modifier = Modifier.padding(16.dp)
             )
         } else {

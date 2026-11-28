@@ -206,11 +206,16 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 if (SupabaseAccountManager.savedSignedInOwnerId(context) != owner) return@withContext false
                 try {
                     QuestionMasteryStore.edit(context, owner, key, value)
-                } catch (error: IllegalStateException) {
-                    false
+                } catch (_: IllegalStateException) {
+                    null
                 }
             }
-            if (changed && owner != null) syncQuestionMastery(owner, pull = false)
+            if (changed == null) {
+                android.widget.Toast.makeText(
+                    context, "Could not save this change. Try again.", android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            if (changed == true && owner != null) syncQuestionMastery(owner, pull = false)
         }
     }
 
@@ -3272,7 +3277,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         val context = getApplication<Application>()
         val isPro = !forceFree && (isTrackUnlocked(_selectedTrack.value) || _isMTestMDrillActive.value)
         val isGmdssOpReview = isSeededGmdssReview(competenceId, selectedPart, isOperationalReview)
-        return if (_isMTestMDrillActive.value) {
+        return if (!forceFree && _isMTestMDrillActive.value) {
             _activeImportedSheet.value?.questions ?: emptyList()
         } else if (isCrpMode) {
             when (val track = _selectedTrack.value) {
