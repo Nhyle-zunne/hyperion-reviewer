@@ -7,6 +7,23 @@ import org.json.JSONObject
 
 object SessionJsonHelper {
 
+    data class ReviewSource(val questionIds: String, val answersJson: String)
+
+    /** A completed exam record is the final authority, including for pre-review-metadata sessions. */
+    fun selectReviewSource(record: ExamRecordEntity?, drill: DrillSessionEntity?): ReviewSource {
+        val completed = record?.takeIf {
+            it.detailsSummary.startsWith("COMPLETED", ignoreCase = true) && it.totalQuestions > 0
+        }
+        return ReviewSource(
+            questionIds = completed?.questionIds?.takeIf { it.isNotBlank() }
+                ?: drill?.questionIds?.takeIf { it.isNotBlank() }
+                ?: record?.questionIds.orEmpty(),
+            answersJson = completed?.answersJson?.takeIf { it.isNotBlank() }
+                ?: drill?.answersJson?.takeIf { it.isNotBlank() }
+                ?: record?.answersJson.orEmpty()
+        )
+    }
+
     fun serializeAnswersWithQueue(answers: Map<String, UserQuestionState>, queueIds: List<String> = emptyList()): String {
         val root = JSONObject()
         val jsonArray = JSONArray()
@@ -21,11 +38,13 @@ object SessionJsonHelper {
                 obj.put("flag", state.isFlagged)
                 obj.put("sub", state.isSubmitted)
                 obj.put("cor", state.isCorrect)
-                state.reviewOptionOrder?.let { order ->
+                if (state.reviewOptionOrder != null || state.reviewIsCorrect != null) {
                     val review = JSONObject()
-                    val orderArray = JSONArray()
-                    order.forEach { orderArray.put(it) }
-                    review.put("order", orderArray)
+                    state.reviewOptionOrder?.let { order ->
+                        val orderArray = JSONArray()
+                        order.forEach { orderArray.put(it) }
+                        review.put("order", orderArray)
+                    }
                     state.reviewIsCorrect?.let { review.put("grade", it) }
                     obj.put("review", review)
                 }

@@ -1,6 +1,7 @@
 package com.nhyle.hyperionmaritime.data.repository
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressDeletionLedger
 import com.nhyle.hyperionmaritime.data.local.ActiveSessionEntity
 import com.nhyle.hyperionmaritime.data.local.BookmarkEntity
@@ -45,10 +46,12 @@ class ReviewerRepository(
         }
 
     suspend fun saveDrillSession(session: com.nhyle.hyperionmaritime.data.local.DrillSessionEntity) =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        database.withTransaction {
             val existing = drillSessionDao.getSessionById(session.id)
-            if (existing?.isCompleted == true && !session.isCompleted) {
-                return@withContext
+            if (!session.isCompleted && (existing?.isCompleted == true ||
+                    examRecordDao.getExamRecordById(session.id)?.detailsSummary?.startsWith("COMPLETED") == true)
+            ) {
+                return@withTransaction
             }
             val mergedSession = session.copy(
                 competence = session.competence?.takeIf { it.isNotBlank() } ?: existing?.competence,
@@ -62,24 +65,6 @@ class ReviewerRepository(
     suspend fun getDrillSessionById(id: String): com.nhyle.hyperionmaritime.data.local.DrillSessionEntity? =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             drillSessionDao.getSessionById(id)
-        }
-
-    suspend fun markDrillSessionCompleted(
-        id: String,
-        finalAnswers: Map<String, com.nhyle.hyperionmaritime.data.model.UserQuestionState>? = null
-    ) =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val existing = drillSessionDao.getSessionById(id)
-            if (existing != null) {
-                val updated = existing.copy(
-                    answersJson = finalAnswers?.let(SessionJsonHelper::serializeAnswers) ?: existing.answersJson,
-                    isCompleted = true,
-                    lastUpdated = System.currentTimeMillis()
-                )
-                drillSessionDao.saveDrillSession(updated)
-            } else {
-                drillSessionDao.markCompleted(id)
-            }
         }
 
     suspend fun deleteDrillSession(id: String) =
@@ -187,6 +172,7 @@ class ReviewerRepository(
     }
 
     suspend fun saveActiveSession(
+        sessionId: String,
         track: Track,
         mode: QuizMode,
         functionId: String?,
@@ -214,7 +200,14 @@ class ReviewerRepository(
             completedCompetences = completedCompetences.joinToString(","),
             updatedTimestamp = System.currentTimeMillis()
         )
-        activeSessionDao.saveActiveSession(session)
+        database.withTransaction {
+            // Serialize against saveExamRecord: a queued autosave must not recreate an
+            // active-session row after its final result has been committed and cleared.
+            if (examRecordDao.getExamRecordById(sessionId)
+                    ?.detailsSummary?.startsWith("COMPLETED", ignoreCase = true) == true
+            ) return@withTransaction
+            activeSessionDao.saveActiveSession(session)
+        }
     }
 
     suspend fun clearActiveSession(track: Track) {
@@ -263,10 +256,13 @@ class ReviewerRepository(
         examRecordDao.insertRecord(record)
     }
 
-    suspend fun saveExamRecord(result: ExamResult, questionIds: List<String>) {
-        examRecordDao.deleteSessionById(result.examId)
-        examRecordDao.deleteInprogressSessionsForTrackAndScope(result.track.name, result.competence, result.part)
+    suspend fun saveExamRecord(
+        result: ExamResult,
+        questionIds: List<String>,
+        drillSessionId: String = result.examId
+    ) = database.withTransaction {
         val existing = examRecordDao.getExamRecordById(result.examId)
+        examRecordDao.deleteInprogressSessionsForTrackAndScope(result.track.name, result.competence, result.part)
         val finalComp = result.competence?.takeIf { it.isNotBlank() } ?: existing?.competence
         val finalPart = result.part?.takeIf { it.isNotBlank() } ?: existing?.part
         val finalDrillTitle = result.drillTitle?.takeIf { it.isNotBlank() } ?: existing?.drillTitle
@@ -297,14 +293,28 @@ class ReviewerRepository(
             part = finalPart
         )
         examRecordDao.insertRecord(record)
+        val drill = drillSessionDao.getSessionById(drillSessionId)
+        if (drill != null) {
+            drillSessionDao.saveDrillSession(
+                drill.copy(
+                    isCompleted = true,
+                    lastUpdated = result.timestamp,
+                    correctCount = result.correctCount,
+                    answeredCount = result.questionStates.values.count { it.selectedIndex != null },
+                    totalItems = result.totalQuestions,
+                    questionIds = record.questionIds,
+                    answersJson = record.answersJson
+                )
+            )
+        }
     }
 
-    suspend fun insertOrUpdateExamRecord(record: ExamRecordEntity) {
+    suspend fun insertOrUpdateExamRecord(record: ExamRecordEntity) = database.withTransaction {
         val existing = examRecordDao.getExamRecordById(record.id)
         if (existing?.detailsSummary?.startsWith("COMPLETED", ignoreCase = true) == true &&
             !record.detailsSummary.startsWith("COMPLETED", ignoreCase = true)
         ) {
-            return
+            return@withTransaction
         }
         val merged = record.copy(
             competence = record.competence?.takeIf { it.isNotBlank() } ?: existing?.competence,
