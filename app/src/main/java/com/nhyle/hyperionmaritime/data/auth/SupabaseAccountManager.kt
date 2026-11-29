@@ -677,10 +677,12 @@ object SupabaseAccountManager {
         try {
             val result = withContext(Dispatchers.IO) {
                 val freshSession = getFreshSession(context, initialSession)
-                val isDeveloperAdmin = verifyDeveloperAdminAccess(freshSession) == true
-                LicenseManager.setVerifiedDeveloperAdminAccess(context, freshSession.userId, isDeveloperAdmin)
                 val playLinkResult = syncGooglePlayPurchases(context, freshSession)
-                val licenseCount = syncEntitlements(context, freshSession)
+                val entitlements = syncEntitlements(context, freshSession)
+                val licenseCount = entitlements.count
+                // The verified signed lease already contains the server-checked role.
+                val isDeveloperAdmin = entitlements.isAdmin
+                LicenseManager.setVerifiedDeveloperAdminAccess(context, freshSession.userId, isDeveloperAdmin)
                 // A verified new license re-enables uploads for an account that
                 // previously had no cloud progress storage rights.
                 if (licenseCount > 0 || isDeveloperAdmin) {
@@ -761,26 +763,7 @@ object SupabaseAccountManager {
         val studyProgressMessage: String
     )
 
-    /**
-     * Reuses the website's check-admin action, which validates the Supabase JWT
-     * and checks the server-only ADMIN_EMAILS allowlist. A 403 means ordinary
-     * user; network/auth errors fail closed and never grant developer privileges.
-     */
-    private fun verifyDeveloperAdminAccess(session: SupabaseSession): Boolean? {
-        return try {
-            val response = requestText(
-                method = "POST",
-                url = BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/admin-payment-review",
-                accessToken = session.accessToken,
-                jsonBody = JSONObject().put("action", "check-admin")
-            )
-            JSONObject(response).optBoolean("isAdmin", false)
-        } catch (error: IOException) {
-            if (error.message.orEmpty().contains("Supabase request failed (403):")) false else null
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private data class AccountEntitlementSyncResult(val count: Int, val isAdmin: Boolean)
 
     private suspend fun syncGooglePlayPurchases(context: Context, session: SupabaseSession): PlayLinkSyncResult {
         return try {
@@ -884,7 +867,7 @@ object SupabaseAccountManager {
         return parseSession(JSONObject(body), fallback = session).also { storeSession(context, it) }
     }
 
-    private fun syncEntitlements(context: Context, session: SupabaseSession): Int {
+    private fun syncEntitlements(context: Context, session: SupabaseSession): AccountEntitlementSyncResult {
         // This signed endpoint is the single entitlement source for both clients.
         // It merges website and linked Google Play grants server-side, avoiding
         // client-side differences in RLS visibility or optional table migrations.
@@ -909,7 +892,8 @@ object SupabaseAccountManager {
             throw IllegalStateException("Could not securely cache account licenses on this device.")
         }
         val trustedNow = LicenseManager.getOfflineTrustedTime(context).epochMillis
-        return if (lease.isAdmin) Track.values().size else lease.expiryByTrack.values.count { it > trustedNow }
+        val count = if (lease.isAdmin) Track.values().size else lease.expiryByTrack.values.count { it > trustedNow }
+        return AccountEntitlementSyncResult(count, lease.isAdmin)
     }
 
 
