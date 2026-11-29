@@ -1167,6 +1167,7 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
+        val launchedProductId = checkoutFlowProductId
         checkoutFlowProductId = null
         scope.launch {
             when (billingResult.responseCode) {
@@ -1200,7 +1201,9 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                     _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }
                 }
                 BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                    val productId = _entitlements.value.pendingPurchaseProductId
+                    val productId = restoreTargetProductId(
+                        _entitlements.value.pendingPurchaseProductId, launchedProductId
+                    )
                     productId?.let { clearPendingBillingCycle(it) }
                     Log.i(TAG, "Item already owned. Re-querying purchases to restore entitlement.")
                     _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }

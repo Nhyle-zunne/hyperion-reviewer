@@ -59,4 +59,18 @@ class LicenseSyncTriggersTest {
 
         assertFalse(restored)
     }
+
+    @Test fun alreadyOwnedRestoreRetainsCheckoutTargetAfterBackgroundRefresh() {
+        assertEquals(
+            BillingConstants.PRODUCT_DECK_MGT_PASS,
+            restoreTargetProductId(null, BillingConstants.PRODUCT_DECK_MGT_PASS)
+        )
+        assertEquals(
+            BillingConstants.PRODUCT_GMDSS_PASS,
+            restoreTargetProductId(
+                BillingConstants.PRODUCT_GMDSS_PASS,
+                BillingConstants.PRODUCT_DECK_MGT_PASS
+            )
+        )
+    }
 }

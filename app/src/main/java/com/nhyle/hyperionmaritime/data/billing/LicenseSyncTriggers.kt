@@ -13,6 +13,10 @@ internal fun shouldSyncLinkedAccountAfterPlayRefresh(
     currentTokens: Set<String>
 ): Boolean = checkoutPending || previousTokens != currentTokens
 
+/** The purchase callback can arrive after a background Play refresh cleared pending UI state. */
+internal fun restoreTargetProductId(pendingProductId: String?, launchedProductId: String?): String? =
+    pendingProductId ?: launchedProductId
+
 /** A successful Play query is required before a cached token can count as restored ownership. */
 internal suspend fun retryOwnedPlaySubscription(
     productId: String,
