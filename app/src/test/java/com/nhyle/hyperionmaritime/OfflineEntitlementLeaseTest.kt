@@ -53,6 +53,7 @@ class OfflineEntitlementLeaseTest {
 
         assertNotNull(lease)
         assertEquals(USER_ID, lease?.userId)
+        assertEquals(false, lease?.isAdmin)
         assertEquals(ISSUED_AT, lease?.issuedAtEpochMs)
         assertEquals(DECK_EXPIRY, lease?.expiryByTrack?.get(Track.DECK_OIC_NW))
         assertEquals(ENGINE_EXPIRY, lease?.expiryByTrack?.get(Track.ENGINE_MGT))
@@ -83,6 +84,31 @@ class OfflineEntitlementLeaseTest {
         assertEquals(true, lease?.isAdmin)
         assertEquals(ISSUED_AT, lease?.issuedAtEpochMs)
         assertEquals(0L, lease?.expiryByTrack?.get(Track.DECK_OIC_NW))
+    }
+
+    @Test
+    fun rejectsAdministratorRoleForgedOntoAnOrdinarySignedLease() {
+        val keyPair = generateSigningKey()
+        val claims = JSONObject()
+            .put("v", 1)
+            .put("userId", USER_ID)
+            .put("issuedAt", ISSUED_AT)
+            .put("tracks", JSONObject())
+        val ordinaryToken = signedToken(keyPair, claims)
+        val forgedClaims = claims.put("admin", true)
+        val forgedPayload = Base64.getUrlEncoder().withoutPadding().encodeToString(
+            forgedClaims.toString().toByteArray(StandardCharsets.UTF_8)
+        )
+        val forgedToken = forgedPayload + "." + ordinaryToken.substringAfter('.')
+
+        assertNull(
+            OfflineEntitlementLease.verify(
+                token = forgedToken,
+                expectedUserId = USER_ID,
+                nowEpochMs = NOW,
+                verificationKey = keyPair.public
+            )
+        )
     }
 
     @Test

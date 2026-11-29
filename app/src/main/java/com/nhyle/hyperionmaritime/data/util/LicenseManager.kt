@@ -632,8 +632,8 @@ object LicenseManager {
     }
 
     /**
-     * Apply developer access only after the server's ADMIN_EMAILS allowlist check
-     * has returned isAdmin=true for this exact authenticated Supabase user.
+     * Apply developer access only after verifying the server-signed entitlement
+     * lease grants the administrator role to this exact authenticated Supabase user.
      * The grant is process-local and is discarded on sign-out, account switch, or app restart.
      */
     fun setVerifiedDeveloperAdminAccess(context: Context, userId: String, enabled: Boolean) {
