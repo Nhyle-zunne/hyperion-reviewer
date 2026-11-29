@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.nhyle.hyperionmaritime.data.local.BookmarkEntity
 import com.nhyle.hyperionmaritime.data.local.ExamRecordEntity
 import com.nhyle.hyperionmaritime.data.local.HyperionDatabase
+import com.nhyle.hyperionmaritime.data.local.MistakeEntity
 import com.nhyle.hyperionmaritime.data.local.MistakesVaultManager
 import com.nhyle.hyperionmaritime.data.local.QuestionEntity
 import com.nhyle.hyperionmaritime.data.mastery.MasteryQuestionKey
@@ -100,16 +101,19 @@ class LearningProgressDeltaRestoreTest {
             id = id, track = track.name, competence = "C1", functionId = "F1",
             questionText = "Which edit should remain pending?", optionsJson = "[\"Bookmark\",\"None\"]"
         )
+        val pendingBookmark = BookmarkEntity(id, 1_800_000_000_000L)
+        val roomMistake = MistakeEntity(id, consecutiveCorrect = 1, timesFailed = 3)
         val mastery = MasteryQuestionKey(track, "D-F1-C1-014")
         val oldBuild = LearningProgressUpgradePause(prefs, 80)
         try {
             database.examRecordDao().insertRecord(roomHistory)
+            database.mistakeDao().insertOrUpdate(roomMistake)
             database.questionDao().insertAll(listOf(question))
             val acknowledged = LearningProgressSyncAdapter.localStorageFingerprint(context, owner)
             assertTrue(oldBuild.recordRejection(426))
             assertTrue(oldBuild.isActive())
 
-            database.bookmarkDao().insertBookmark(BookmarkEntity(id, 1_800_000_000_000L))
+            database.bookmarkDao().insertBookmark(pendingBookmark)
             QuestionMasteryStore.open(context, owner)
             assertTrue(QuestionMasteryStore.edit(context, owner, mastery, mastered = true))
             assertTrue(QuestionMasteryStore.edit(context, owner, mastery, mastered = false))
@@ -126,9 +130,32 @@ class LearningProgressDeltaRestoreTest {
             val mark = JSONArray(storage.getString("hyperion-mastered")).getJSONObject(0)
             assertEquals(mastery.questionId, mark.getString("question_id"))
             assertFalse(mark.getBoolean("mastered"))
+
+            // Applying an older bookmark-only response and then a mastery-capable
+            // response must leave the device's pending edits and study rows intact.
+            val olderBookmarks = JSONObject(storage.getString("hyperion-bookmarks"))
+            val olderItems = olderBookmarks.getJSONObject("state").getJSONArray("items")
+            val olderBookmark = (0 until olderItems.length()).asSequence()
+                .map(olderItems::getJSONObject)
+                .first { it.getString("id") == id }
+            olderBookmark.put("savedAt", pendingBookmark.addedTimestamp - 1)
+            val cloudStorage = JSONObject().put("hyperion-bookmarks", olderBookmarks.toString())
+            val cloudResponse = JSONObject().put("storage", cloudStorage)
+            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(cloudResponse), owner)
+            val olderMark = JSONObject(mark.toString()).put("mastered", true)
+                .put("changed_at_ms", (mark.getLong("changed_at_ms") - 1).coerceAtLeast(1))
+            cloudStorage.put("hyperion-mastered", JSONArray().put(olderMark).toString())
+            LearningProgressSyncAdapter.applyCloudSnapshot(context, BookmarkCloudPolicy.project(cloudResponse), owner)
+
+            assertEquals(pendingBookmark, database.bookmarkDao().getAllBookmarksOnce().first { it.questionId == id })
             assertEquals(roomHistory, database.examRecordDao().getExamRecordById(id))
+            assertEquals(roomMistake, database.mistakeDao().getMistake(id))
+            val outgoing = BookmarkCloudPolicy.project(LearningProgressSyncAdapter.mergeNativeIntoSnapshot(context, null, owner))
+            val synced = JSONArray(outgoing.getJSONObject("storage").getString("hyperion-mastered")).getJSONObject(0)
+            assertFalse(synced.getBoolean("mastered"))
         } finally {
             database.bookmarkDao().removeBookmark(id)
+            database.mistakeDao().removeMistake(id)
             database.examRecordDao().deleteSessionById(id)
         }
     }
