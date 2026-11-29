@@ -53,7 +53,7 @@ data class Question(
     val isRetired: Boolean = false,
     /** Hash-only media references; image bytes stay in protected local storage. */
     val imageAttachments: List<QuestionImageRef> = emptyList(),
-    /** Runtime mapping from presented choice positions to the bank's canonical positions. */
+    /** Presented positions mapped to bank positions. Null is canonical, empty is unknown. */
     val reviewOptionOrder: List<Int>? = null
 ) {
     val rationale: String get() = explanation

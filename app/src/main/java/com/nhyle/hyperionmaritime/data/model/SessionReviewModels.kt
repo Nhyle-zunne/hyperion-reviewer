@@ -29,7 +29,7 @@ fun buildSessionReviewItem(
     } else null
     val candidates = when {
         savedQuestion != null -> listOf(savedQuestion)
-        preserveQuestionOrder -> listOf(question)
+        preserveQuestionOrder || trustLegacySavedGrade || state?.reviewIsCorrect != null -> listOf(question)
         else -> listOf(shuffleOptionsStable(question, sessionId), question)
     }
     val aligned = if (savedQuestion != null) candidates.first() else candidates.firstOrNull { candidate ->
@@ -43,7 +43,8 @@ fun buildSessionReviewItem(
         selectedIndex != null && selectedIndex == aligned.correctAnswerIndex
     }
     // Older practice drills saved positions in a random order that cannot be rebuilt.
-    val displayedIndex = if (trustLegacySavedGrade && savedQuestion == null && !preserveQuestionOrder) {
+    val displayedIndex = if ((trustLegacySavedGrade || state?.reviewIsCorrect != null) &&
+        savedQuestion == null && !preserveQuestionOrder) {
         null
     } else {
         selectedIndex
@@ -67,7 +68,7 @@ fun completedReviewStates(
     question.id to previous.copy(
         isSubmitted = true,
         isCorrect = correct,
-        reviewOptionOrder = question.reviewOptionOrder ?: question.options.indices.toList(),
+        reviewOptionOrder = (question.reviewOptionOrder ?: question.options.indices.toList()).takeIf { it.isNotEmpty() },
         reviewIsCorrect = correct
     )
 }

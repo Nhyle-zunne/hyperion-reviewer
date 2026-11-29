@@ -63,11 +63,9 @@ object ActiveSessionSnapshotManager {
                         val opts = JSONArray()
                         q.options.forEach { opts.put(it) }
                         put("options", opts)
-                        q.reviewOptionOrder?.let { order ->
-                            val orderArray = JSONArray()
-                            order.forEach { orderArray.put(it) }
-                            put("reviewOptionOrder", orderArray)
-                        }
+                        val orderArray = JSONArray()
+                        (q.reviewOptionOrder ?: q.options.indices.toList()).forEach { orderArray.put(it) }
+                        put("reviewOptionOrder", orderArray)
                         put("correctAnswerIndex", q.correctAnswerIndex)
                         put("explanation", q.explanation)
                         put("difficulty", q.difficulty.name)
@@ -227,7 +225,7 @@ object ActiveSessionSnapshotManager {
                     val orderArray = qObj.optJSONArray("reviewOptionOrder")
                     val reviewOptionOrder = orderArray?.let { order ->
                         List(order.length()) { index -> order.getInt(index) }
-                    }
+                    } ?: emptyList()
 
                     questions.add(
                         Question(

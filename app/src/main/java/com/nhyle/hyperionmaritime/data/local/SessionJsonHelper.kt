@@ -21,11 +21,13 @@ object SessionJsonHelper {
                 obj.put("flag", state.isFlagged)
                 obj.put("sub", state.isSubmitted)
                 obj.put("cor", state.isCorrect)
-                state.reviewOptionOrder?.let { order ->
+                if (state.reviewOptionOrder != null || state.reviewIsCorrect != null) {
                     val review = JSONObject()
-                    val orderArray = JSONArray()
-                    order.forEach { orderArray.put(it) }
-                    review.put("order", orderArray)
+                    state.reviewOptionOrder?.let { order ->
+                        val orderArray = JSONArray()
+                        order.forEach { orderArray.put(it) }
+                        review.put("order", orderArray)
+                    }
                     state.reviewIsCorrect?.let { review.put("grade", it) }
                     obj.put("review", review)
                 }

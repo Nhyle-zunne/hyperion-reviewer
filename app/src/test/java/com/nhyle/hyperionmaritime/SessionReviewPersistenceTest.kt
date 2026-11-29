@@ -140,6 +140,27 @@ class SessionReviewPersistenceTest {
     }
 
     @Test
+    fun completionAfterLegacySnapshotPreservesGradeWithoutInventingChoiceOrder() {
+        val canonical = question()
+        val legacy = canonical.copy(
+            options = canonical.options.reversed(),
+            correctAnswerIndex = canonical.options.lastIndex,
+            reviewOptionOrder = emptyList()
+        )
+        val completed = completedReviewStates(
+            listOf(legacy),
+            mapOf(legacy.id to UserQuestionState(legacy.id, selectedIndex = legacy.correctAnswerIndex))
+        )
+        val restored = SessionJsonHelper.deserializeAnswers(SessionJsonHelper.serializeAnswers(completed))
+        val review = buildSessionReviewItem(canonical, restored[legacy.id], "resumed", false, true)
+
+        assertTrue(review.isCorrect)
+        assertTrue(review.isAnswered)
+        assertNull(review.selectedIndex)
+        assertNull(restored[legacy.id]?.reviewOptionOrder)
+    }
+
+    @Test
     fun lateAutosaveCannotReplaceCompletedReviewData() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val repository = ReviewerRepository(HyperionDatabase.getInstance(context))
