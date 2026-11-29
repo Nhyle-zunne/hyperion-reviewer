@@ -69,8 +69,6 @@ import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -319,7 +317,7 @@ fun PracticeConfigScreen(
 
     val allowsMastery = !isBookmarksMode && !isMistakesMode && !isMTestMDrill
     val mastery by viewModel.questionMastery.collectAsState()
-    var skipMastered by remember(selectedTrack, mastery.owner) { mutableStateOf(false) }
+    var skipMastered by remember(selectedTrack, mastery.owner) { mutableStateOf(true) }
     val remainingAfterMastery = if (allowsMastery && skipMastered && mastery.ready) {
         val pool = remember(competenceId, selectedPart, selectedTrack, isCrpMode, isOperationalReview, isTrackLicensed) {
             viewModel.practiceQuestionPool(competenceId, selectedPart, isCrpMode, isOperationalReview)
@@ -1392,6 +1390,84 @@ fun PracticeConfigScreen(
                                 )
                             }
                         }
+
+                        if (allowsMastery) {
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Switch 4: Skip mastered questions (on by default for new drills)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp)
+                                        .clickable { skipMastered = !skipMastered }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Skip Mastered Questions",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Surface(
+                                            shape = RectangleShape,
+                                            border = BorderStroke(1.dp, if (skipMastered) (if (isDarkState) Color(0xFF22C55E) else Color(0xFF16A34A)) else (if (isDarkState) Color(0xFF64748B) else Color(0xFFCBD5E1))),
+                                            color = if (skipMastered) (if (isDarkState) Color(0xFF14532D).copy(alpha = 0.2f) else Color(0xFFDCFCE7)) else Color.Transparent
+                                        ) {
+                                            Text(
+                                                text = if (skipMastered) "SKIPPING" else "INCLUDE ALL",
+                                                color = if (skipMastered) (if (isDarkState) Color(0xFF4ADE80) else Color(0xFF15803D)) else (if (isDarkState) Color(0xFF94A3B8) else Color(0xFF64748B)),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Clip
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Exclude questions you marked as mastered from this new session.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                IndustrialToggleSwitch(
+                                    checked = skipMastered,
+                                    onCheckedChange = { skipMastered = it },
+                                    modifier = Modifier.testTag("skip_mastered_questions")
+                                )
+                            }
+                            if (skipMastered) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                when {
+                                    !mastery.ready -> Text("Checking mastered questions…", style = MaterialTheme.typography.bodySmall)
+                                    remainingAfterMastery == 0 -> {
+                                        Text("No questions remain in this range.", style = MaterialTheme.typography.bodySmall)
+                                        TextButton(onClick = { skipMastered = false }) { Text("Use full range") }
+                                    }
+                                    remainingAfterMastery != null -> Text(
+                                        if (remainingAfterMastery == 1) "1 question remaining in this range"
+                                        else "$remainingAfterMastery questions remaining in this range",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1722,34 +1798,6 @@ fun PracticeConfigScreen(
                 }
             }
 
-            if (allowsMastery) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Skip mastered questions",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Switch(
-                            checked = skipMastered,
-                            onCheckedChange = { skipMastered = it },
-                            enabled = mastery.ready,
-                            modifier = Modifier.testTag("skip_mastered_questions")
-                        )
-                    }
-                    when {
-                        remainingAfterMastery == 0 -> {
-                            Text("No questions remain in this range.")
-                            TextButton(onClick = { skipMastered = false }) { Text("Use full range") }
-                        }
-                        remainingAfterMastery != null -> Text(
-                            if (remainingAfterMastery == 1) "1 question remaining in this range"
-                            else "$remainingAfterMastery questions remaining in this range"
-                        )
-                    }
-                }
-            }
-
             // Launch Action Button
             item {
                 val launchLabel = when {
@@ -1810,7 +1858,8 @@ fun PracticeConfigScreen(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .testTag("launch_practice_drill_button"),
-                    enabled = (!isMistakesMode || mistakeCount > 0) && remainingAfterMastery != 0,
+                    enabled = (!isMistakesMode || mistakeCount > 0) && remainingAfterMastery != 0 &&
+                        (!allowsMastery || !skipMastered || mastery.ready),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PassGreen,
                         contentColor = PureWhite
