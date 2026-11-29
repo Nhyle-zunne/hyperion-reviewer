@@ -21,6 +21,14 @@ object SessionJsonHelper {
                 obj.put("flag", state.isFlagged)
                 obj.put("sub", state.isSubmitted)
                 obj.put("cor", state.isCorrect)
+                state.reviewOptionOrder?.let { order ->
+                    val review = JSONObject()
+                    val orderArray = JSONArray()
+                    order.forEach { orderArray.put(it) }
+                    review.put("order", orderArray)
+                    state.reviewIsCorrect?.let { review.put("grade", it) }
+                    obj.put("review", review)
+                }
                 jsonArray.put(obj)
             }
         }
@@ -54,12 +62,18 @@ object SessionJsonHelper {
                 val flag = obj.optBoolean("flag", false)
                 val sub = obj.optBoolean("sub", false)
                 val cor = obj.optBoolean("cor", false)
+                val review = obj.optJSONObject("review")
+                val reviewOptionOrder = review?.optJSONArray("order")?.let { order ->
+                    List(order.length()) { index -> order.getInt(index) }
+                }
                 map[qid] = UserQuestionState(
                     questionId = qid,
                     selectedIndex = sel,
                     isFlagged = flag,
                     isSubmitted = sub,
-                    isCorrect = cor
+                    isCorrect = cor,
+                    reviewOptionOrder = reviewOptionOrder,
+                    reviewIsCorrect = review?.takeIf { it.has("grade") }?.optBoolean("grade")
                 )
             }
         } catch (_: Exception) {}

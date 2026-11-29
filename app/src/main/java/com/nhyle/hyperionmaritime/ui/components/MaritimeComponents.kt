@@ -549,7 +549,6 @@ fun QuestionPaletteDialog(
                             val isSubmittedEvaluated = state?.isSubmitted == true
 
                             val cellBg = when {
-                                isCurrent -> colors.accent
                                 isSubmittedEvaluated && state?.isCorrect == true -> PassGreen
                                 isSubmittedEvaluated && state?.isCorrect == false -> FailRed
                                 isAnswered -> colors.surface2
@@ -557,7 +556,6 @@ fun QuestionPaletteDialog(
                             }
 
                             val cellTextColor = when {
-                                isCurrent -> colors.accentForeground
                                 isSubmittedEvaluated -> Color.White
                                 isAnswered -> colors.foreground
                                 else -> colors.muted
@@ -580,7 +578,7 @@ fun QuestionPaletteDialog(
                                     },
                                 shape = RectangleShape,
                                 color = cellBg,
-                                border = BorderStroke(1.dp, colors.border),
+                                border = BorderStroke(if (isCurrent) 2.dp else 1.dp, cellRuleColor),
                                 shadowElevation = 0.dp
                             ) {
                                 Column {

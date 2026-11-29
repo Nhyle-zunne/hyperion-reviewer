@@ -2781,15 +2781,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         }
 
         if (shuffleChoices) {
-            questions = questions.map { q ->
-                val originalCorrectText = q.options[q.correctAnswerIndex]
-                val shuffledOpts = q.options.shuffled()
-                val newIndex = shuffledOpts.indexOf(originalCorrectText)
-                q.copy(
-                    options = shuffledOpts,
-                    correctAnswerIndex = if (newIndex >= 0) newIndex else 0
-                )
-            }
+            questions = questions.map { com.nhyle.hyperionmaritime.data.model.shuffleQuestionOptions(it) }
         }
 
         _lastPracticeDrillConfig = PracticeDrillConfig(
@@ -2871,15 +2863,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         }
 
         if (shuffleChoices) {
-            questions = questions.map { q ->
-                val originalCorrectText = q.options[q.correctAnswerIndex]
-                val shuffledOpts = q.options.shuffled()
-                val newIndex = shuffledOpts.indexOf(originalCorrectText)
-                q.copy(
-                    options = shuffledOpts,
-                    correctAnswerIndex = if (newIndex >= 0) newIndex else 0
-                )
-            }
+            questions = questions.map { com.nhyle.hyperionmaritime.data.model.shuffleQuestionOptions(it) }
         }
 
         _lastPracticeDrillConfig = PracticeDrillConfig(
@@ -3404,15 +3388,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
         activeEvaluationAttemptCommittedId = null
 
         if (shuffleChoices) {
-            questions = questions.map { q ->
-                val originalCorrectText = q.options[q.correctAnswerIndex]
-                val shuffledOpts = q.options.shuffled()
-                val newIndex = shuffledOpts.indexOf(originalCorrectText)
-                q.copy(
-                    options = shuffledOpts,
-                    correctAnswerIndex = if (newIndex >= 0) newIndex else 0
-                )
-            }
+            questions = questions.map { com.nhyle.hyperionmaritime.data.model.shuffleQuestionOptions(it) }
         }
 
         if (deliveryMode == DrillDeliveryMode.INTENSIVE && isPro) {
@@ -3654,7 +3630,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             isOverallPassed = true,
             functionScores = emptyList(),
             competenceScores = emptyList(),
-            questionStates = answers,
+            questionStates = com.nhyle.hyperionmaritime.data.model.completedReviewStates(questions, answers),
             drillTitle = drillLabel,
             competence = effectiveComp,
             part = effectivePart
@@ -3669,7 +3645,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             ActiveSessionSnapshotManager.deleteSnapshot(getApplication(), _selectedTrack.value.name)
             notifySnapshotChanged()
             repository.clearActiveSession(_selectedTrack.value)
-            repository.markDrillSessionCompleted(currentActiveSessionId)
+            repository.markDrillSessionCompleted(currentActiveSessionId, result.questionStates)
         }
     }
 
@@ -4700,22 +4676,14 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
             val items = baseQuestions.map { q ->
                 val state = answers[q.id]
-                // Saved answer positions refer to the option order the user saw. Try the session's
-                // shuffled order first, then the stored order, and keep the one that matches the saved result.
-                val candidates = if (usingSnapshot) {
-                    listOf(q)
-                } else {
-                    listOf(com.nhyle.hyperionmaritime.data.model.shuffleOptionsStable(q, sessionId), q)
-                }
-                val aligned = candidates.firstOrNull { cand ->
-                    state != null && state.isSubmitted && state.selectedIndex != null &&
-                        ((state.selectedIndex == cand.correctAnswerIndex) == state.isCorrect)
-                } ?: candidates.first()
-                val sel = state?.selectedIndex?.takeIf { it in aligned.options.indices }
-                com.nhyle.hyperionmaritime.data.model.SessionReviewItem(
-                    question = aligned,
-                    selectedIndex = sel,
-                    isCorrect = sel != null && sel == aligned.correctAnswerIndex
+                val isLegacyPractice = modeName?.contains("PRACTICE", ignoreCase = true) == true ||
+                    modeName?.contains("DRILL", ignoreCase = true) == true
+                com.nhyle.hyperionmaritime.data.model.buildSessionReviewItem(
+                    question = q,
+                    state = state,
+                    sessionId = sessionId,
+                    preserveQuestionOrder = usingSnapshot,
+                    trustLegacySavedGrade = isLegacyPractice
                 )
             }
 
@@ -4902,6 +4870,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
         val result = evaluatedResult.copy(
             examId = resumingRecordId ?: currentActiveSessionId,
+            questionStates = com.nhyle.hyperionmaritime.data.model.completedReviewStates(questions, submittedAnswers),
             drillTitle = drillLabel,
             competence = effectiveComp,
             part = effectivePart
@@ -4959,10 +4928,10 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             repository.saveExamRecord(result, questions.map { it.id })
             if (isMistakesSession) {
                 repository.clearActiveMistakesSession(trackToClear)
-                repository.markDrillSessionCompleted(sessionToClearId)
+                repository.markDrillSessionCompleted(sessionToClearId, result.questionStates)
             } else {
                 repository.clearActiveSession(trackToClear)
-                repository.markDrillSessionCompleted(sessionToClearId)
+                repository.markDrillSessionCompleted(sessionToClearId, result.questionStates)
             }
         }
 

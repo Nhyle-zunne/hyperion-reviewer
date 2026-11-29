@@ -47,6 +47,9 @@ class ReviewerRepository(
     suspend fun saveDrillSession(session: com.nhyle.hyperionmaritime.data.local.DrillSessionEntity) =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val existing = drillSessionDao.getSessionById(session.id)
+            if (existing?.isCompleted == true && !session.isCompleted) {
+                return@withContext
+            }
             val mergedSession = session.copy(
                 competence = session.competence?.takeIf { it.isNotBlank() } ?: existing?.competence,
                 part = session.part?.takeIf { it.isNotBlank() } ?: existing?.part,
@@ -61,11 +64,15 @@ class ReviewerRepository(
             drillSessionDao.getSessionById(id)
         }
 
-    suspend fun markDrillSessionCompleted(id: String) =
+    suspend fun markDrillSessionCompleted(
+        id: String,
+        finalAnswers: Map<String, com.nhyle.hyperionmaritime.data.model.UserQuestionState>? = null
+    ) =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val existing = drillSessionDao.getSessionById(id)
             if (existing != null) {
                 val updated = existing.copy(
+                    answersJson = finalAnswers?.let(SessionJsonHelper::serializeAnswers) ?: existing.answersJson,
                     isCompleted = true,
                     lastUpdated = System.currentTimeMillis()
                 )
@@ -294,6 +301,11 @@ class ReviewerRepository(
 
     suspend fun insertOrUpdateExamRecord(record: ExamRecordEntity) {
         val existing = examRecordDao.getExamRecordById(record.id)
+        if (existing?.detailsSummary?.startsWith("COMPLETED", ignoreCase = true) == true &&
+            !record.detailsSummary.startsWith("COMPLETED", ignoreCase = true)
+        ) {
+            return
+        }
         val merged = record.copy(
             competence = record.competence?.takeIf { it.isNotBlank() } ?: existing?.competence,
             part = record.part?.takeIf { it.isNotBlank() } ?: existing?.part,
