@@ -136,8 +136,8 @@ fun SessionReviewScreen(
     var currentIndex by rememberSaveable(sessionId) { mutableIntStateOf(0) }
     var showPalette by remember { mutableStateOf(false) }
 
-    val missedCount = allItems.count { !it.isCorrect }
-    val items = if (missedOnly) allItems.filter { !it.isCorrect } else allItems
+    val missedCount = allItems.count { it.isMissed }
+    val items = if (missedOnly) allItems.filter { it.isMissed } else allItems
     val total = items.size
     val index = if (total == 0) 0 else currentIndex.coerceIn(0, total - 1)
     val current = items.getOrNull(index)
@@ -145,7 +145,7 @@ fun SessionReviewScreen(
         item.question.id to UserQuestionState(
             questionId = item.question.id,
             selectedIndex = item.selectedIndex,
-            isSubmitted = item.selectedIndex != null,
+            isSubmitted = item.isAnswered,
             isCorrect = item.isCorrect
         )
     }
@@ -421,7 +421,7 @@ fun SessionReviewScreen(
                     } else {
                         allItems.filter { it.question.competenceId.equals(selectedCompetenceFilter, ignoreCase = true) }
                     }
-                    val missedInComp = compItems.count { !it.isCorrect }
+                    val missedInComp = compItems.count { it.isMissed }
 
                     item {
                         Row(
@@ -446,7 +446,7 @@ fun SessionReviewScreen(
                         }
                     }
 
-                    val displayedCompItems = compItems.filter { !mockMissedOnly || !it.isCorrect }
+                    val displayedCompItems = compItems.filter { !mockMissedOnly || it.isMissed }
 
                     if (displayedCompItems.isEmpty()) {
                         item {

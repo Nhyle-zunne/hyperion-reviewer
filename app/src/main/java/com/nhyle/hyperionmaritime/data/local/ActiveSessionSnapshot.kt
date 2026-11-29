@@ -63,6 +63,11 @@ object ActiveSessionSnapshotManager {
                         val opts = JSONArray()
                         q.options.forEach { opts.put(it) }
                         put("options", opts)
+                        q.reviewOptionOrder?.let { order ->
+                            val orderArray = JSONArray()
+                            order.forEach { orderArray.put(it) }
+                            put("reviewOptionOrder", orderArray)
+                        }
                         put("correctAnswerIndex", q.correctAnswerIndex)
                         put("explanation", q.explanation)
                         put("difficulty", q.difficulty.name)
@@ -219,6 +224,10 @@ object ActiveSessionSnapshotManager {
                     val difficulty = try { Difficulty.valueOf(diffName) } catch (_: Exception) { Difficulty.EASY }
                     val isBookmarked = qObj.optBoolean("isBookmarked", false)
                     val isWrongInVault = qObj.optBoolean("isWrongInVault", false)
+                    val orderArray = qObj.optJSONArray("reviewOptionOrder")
+                    val reviewOptionOrder = orderArray?.let { order ->
+                        List(order.length()) { index -> order.getInt(index) }
+                    }
 
                     questions.add(
                         Question(
@@ -234,7 +243,8 @@ object ActiveSessionSnapshotManager {
                             difficulty = difficulty,
                             isBookmarked = isBookmarked,
                             isWrongInVault = isWrongInVault,
-                            imageAttachments = images
+                            imageAttachments = images,
+                            reviewOptionOrder = reviewOptionOrder
                         )
                     )
                 }

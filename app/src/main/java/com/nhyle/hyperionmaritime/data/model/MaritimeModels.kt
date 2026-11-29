@@ -52,7 +52,9 @@ data class Question(
     /** Source CSV retirement status. Saved historic question records remain valid. */
     val isRetired: Boolean = false,
     /** Hash-only media references; image bytes stay in protected local storage. */
-    val imageAttachments: List<QuestionImageRef> = emptyList()
+    val imageAttachments: List<QuestionImageRef> = emptyList(),
+    /** Runtime mapping from presented choice positions to the bank's canonical positions. */
+    val reviewOptionOrder: List<Int>? = null
 ) {
     val rationale: String get() = explanation
 }
@@ -73,14 +75,28 @@ fun shuffleOptionsStable(q: Question, seed: String): Question {
     }
     if (hasNonShufflableOption) return q
 
-    val originalCorrectText = q.options.getOrNull(q.correctAnswerIndex) ?: return q
+    if (q.correctAnswerIndex !in q.options.indices) return q
     val rng = java.util.Random((q.id + seed).hashCode().toLong())
-    val shuffledOpts = q.options.toMutableList()
-    java.util.Collections.shuffle(shuffledOpts, rng)
-    val newIndex = shuffledOpts.indexOf(originalCorrectText)
+    val canonicalOrder = q.reviewOptionOrder?.takeIf { it.size == q.options.size } ?: q.options.indices.toList()
+    val shuffledIndices = q.options.indices.toMutableList()
+    java.util.Collections.shuffle(shuffledIndices, rng)
+    val newIndex = shuffledIndices.indexOfFirst { canonicalOrder[it] == canonicalOrder[q.correctAnswerIndex] }
     return q.copy(
-        options = shuffledOpts,
-        correctAnswerIndex = if (newIndex >= 0) newIndex else q.correctAnswerIndex
+        options = shuffledIndices.map { q.options[it] },
+        correctAnswerIndex = if (newIndex >= 0) newIndex else q.correctAnswerIndex,
+        reviewOptionOrder = shuffledIndices.map { canonicalOrder[it] }
+    )
+}
+
+fun shuffleQuestionOptions(q: Question): Question {
+    if (q.options.size < 2 || q.correctAnswerIndex !in q.options.indices) return q
+    val canonicalOrder = q.reviewOptionOrder?.takeIf { it.size == q.options.size } ?: q.options.indices.toList()
+    val shuffledIndices = q.options.indices.shuffled()
+    val newIndex = shuffledIndices.indexOfFirst { canonicalOrder[it] == canonicalOrder[q.correctAnswerIndex] }
+    return q.copy(
+        options = shuffledIndices.map { q.options[it] },
+        correctAnswerIndex = if (newIndex >= 0) newIndex else q.correctAnswerIndex,
+        reviewOptionOrder = shuffledIndices.map { canonicalOrder[it] }
     )
 }
 
@@ -98,7 +114,10 @@ data class UserQuestionState(
     val selectedIndex: Int? = null,
     val isFlagged: Boolean = false,
     val isSubmitted: Boolean = false,
-    val isCorrect: Boolean = false
+    val isCorrect: Boolean = false,
+    /** Exact choice order and grade captured for the immutable completed-session review. */
+    val reviewOptionOrder: List<Int>? = null,
+    val reviewIsCorrect: Boolean? = null
 )
 
 data class CurrentQuestionStats(
