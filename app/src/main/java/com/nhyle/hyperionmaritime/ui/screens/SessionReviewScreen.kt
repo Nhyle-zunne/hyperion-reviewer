@@ -474,12 +474,12 @@ fun SessionReviewScreen(
                             val q = item.question
                             val selected = item.selectedIndex
                             val statusText = when {
-                                selected == null -> "NOT ANSWERED"
+                                !item.isAnswered -> "NOT ANSWERED"
                                 item.isCorrect -> "CORRECT"
                                 else -> "WRONG"
                             }
                             val statusColor = when {
-                                selected == null -> Color(0xFFFFB300)
+                                !item.isAnswered -> Color(0xFFFFB300)
                                 item.isCorrect -> Color(0xFF22C55E)
                                 else -> colors.error
                             }
@@ -738,12 +738,12 @@ fun SessionReviewScreen(
             val q = current.question
             val selected = current.selectedIndex
             val statusText = when {
-                selected == null -> "NOT ANSWERED"
+                !current.isAnswered -> "NOT ANSWERED"
                 current.isCorrect -> "CORRECT"
                 else -> "WRONG"
             }
             val statusColor = when {
-                selected == null -> Color(0xFFFFB300)
+                !current.isAnswered -> Color(0xFFFFB300)
                 current.isCorrect -> Color(0xFF22C55E)
                 else -> colors.error
             }

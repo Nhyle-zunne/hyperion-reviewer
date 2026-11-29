@@ -3636,16 +3636,16 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             part = effectivePart
         )
 
+        val drillSessionId = currentActiveSessionId
         viewModelScope.launch {
             for (q in questions) {
                 markQuestionSeen(_selectedTrack.value, q.id)
             }
             refreshMistakes()
-            repository.saveExamRecord(result, questions.map { it.id })
+            repository.saveExamRecord(result, questions.map { it.id }, drillSessionId)
             ActiveSessionSnapshotManager.deleteSnapshot(getApplication(), _selectedTrack.value.name)
             notifySnapshotChanged()
             repository.clearActiveSession(_selectedTrack.value)
-            repository.markDrillSessionCompleted(currentActiveSessionId, result.questionStates)
         }
     }
 
@@ -4645,8 +4645,17 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             val drill = repository.getDrillSessionById(sessionId)
             val record = repository.getExamRecordById(sessionId)
             val trackName = drill?.track ?: record?.track ?: return@launch
-            val qIdsRaw = drill?.questionIds?.takeIf { it.isNotBlank() } ?: record?.questionIds ?: ""
-            val answersRaw = drill?.answersJson?.takeIf { it.isNotBlank() } ?: record?.answersJson ?: ""
+            val completedRecord = record?.takeIf {
+                it.detailsSummary.startsWith("COMPLETED") && it.totalQuestions > 0
+            }
+            val recordAnswers = completedRecord?.let { SessionJsonHelper.deserializeAnswers(it.answersJson) }
+            val hasFinalReview = recordAnswers?.values?.any { it.reviewIsCorrect != null } == true
+            val drillQuestionIds = drill?.questionIds?.takeIf { it.isNotBlank() }
+            val qIdsRaw = if (hasFinalReview) {
+                completedRecord!!.questionIds
+            } else {
+                drillQuestionIds ?: record?.questionIds.orEmpty()
+            }
             val competence = drill?.competence ?: record?.competence
             val part = drill?.part ?: record?.part
             val modeName = drill?.mode ?: record?.mode
@@ -4657,7 +4666,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
             val snapshot = ActiveSessionSnapshotManager.loadSnapshotById(getApplication(), sessionId)
             val snapshotQuestions = snapshot?.questions.orEmpty().filter { it.id in qIdSet }
-            val usingSnapshot = snapshotQuestions.isNotEmpty()
+            val usingSnapshot = !hasFinalReview && snapshotQuestions.isNotEmpty()
             val baseQuestions: List<Question> = if (usingSnapshot) {
                 snapshotQuestions
             } else {
@@ -4666,18 +4675,22 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 }.filter { it.id in qIdSet }
             }
 
-            val answers = SessionJsonHelper.deserializeAnswers(answersRaw).toMutableMap()
-            snapshot?.selectedAnswers?.forEach { (qid, sel) ->
+            val answers = if (hasFinalReview) {
+                recordAnswers!!.toMutableMap()
+            } else {
+                val raw = drill?.answersJson?.takeIf { it.isNotBlank() } ?: record?.answersJson.orEmpty()
+                SessionJsonHelper.deserializeAnswers(raw).toMutableMap()
+            }
+            snapshot?.takeIf { usingSnapshot }?.selectedAnswers?.forEach { (qid, sel) ->
                 val idx = sel.toIntOrNull()
                 if (idx != null && !answers.containsKey(qid)) {
                     answers[qid] = UserQuestionState(questionId = qid, selectedIndex = idx)
                 }
             }
 
+            val isLegacyPractice = modeName != null && !modeName.contains("MOCK", ignoreCase = true)
             val items = baseQuestions.map { q ->
                 val state = answers[q.id]
-                val isLegacyPractice = modeName?.contains("PRACTICE", ignoreCase = true) == true ||
-                    modeName?.contains("DRILL", ignoreCase = true) == true
                 com.nhyle.hyperionmaritime.data.model.buildSessionReviewItem(
                     question = q,
                     state = state,
@@ -4695,10 +4708,12 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             } else {
                 com.nhyle.hyperionmaritime.data.local.DrillSessionFormatter.formatScopeLabel(competence, part, trackName)
             }
-            val correct = items.count { it.isCorrect }
+            val completedDrill = drill?.takeIf { it.isCompleted && it.totalItems > 0 }
+            val correct = completedRecord?.correctCount ?: completedDrill?.correctCount ?: items.count { it.isCorrect }
+            val total = completedRecord?.totalQuestions ?: completedDrill?.totalItems ?: items.size
             _sessionReview.value = com.nhyle.hyperionmaritime.data.model.SessionReviewData(
                 title = "${track.shortName} • $label",
-                scoreText = "$correct / ${items.size} CORRECT",
+                scoreText = "$correct / $total CORRECT",
                 items = items
             )
             navigateTo(Screen.SessionReview(sessionId))
@@ -4925,13 +4940,11 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             refreshMistakes()
-            repository.saveExamRecord(result, questions.map { it.id })
+            repository.saveExamRecord(result, questions.map { it.id }, sessionToClearId)
             if (isMistakesSession) {
                 repository.clearActiveMistakesSession(trackToClear)
-                repository.markDrillSessionCompleted(sessionToClearId, result.questionStates)
             } else {
                 repository.clearActiveSession(trackToClear)
-                repository.markDrillSessionCompleted(sessionToClearId, result.questionStates)
             }
         }
 

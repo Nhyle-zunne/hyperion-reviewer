@@ -135,6 +135,8 @@ class SessionReviewPersistenceTest {
         assertFalse(legacyCorrect.isMissed)
         assertFalse(unanswered.isMissed)
         assertTrue(wrong.isMissed)
+        assertNull(wrong.selectedIndex)
+        assertNull(legacyCorrect.selectedIndex)
     }
 
     @Test
@@ -147,11 +149,12 @@ class SessionReviewPersistenceTest {
             listOf(question),
             mapOf(question.id to UserQuestionState(question.id, selectedIndex = 0))
         )
-        val finalJson = SessionJsonHelper.serializeAnswers(finalAnswers)
         val inProgressDrill = DrillSessionEntity(
             id = id,
             track = question.track.name,
             questionIds = question.id,
+            answeredCount = 1,
+            totalItems = 1,
             answersJson = "stale"
         )
         repository.saveDrillSession(inProgressDrill)
@@ -177,7 +180,6 @@ class SessionReviewPersistenceTest {
             ),
             listOf(question.id)
         )
-        repository.markDrillSessionCompleted(id, finalAnswers)
 
         repository.saveDrillSession(inProgressDrill.copy(answersJson = "late-stale"))
         repository.insertOrUpdateExamRecord(
@@ -187,6 +189,7 @@ class SessionReviewPersistenceTest {
         val drill = repository.getDrillSessionById(id)
         val record = repository.getExamRecordById(id)
         assertTrue(drill?.isCompleted == true)
+        assertEquals(1, drill?.correctCount)
         assertEquals(true, SessionJsonHelper.deserializeAnswers(drill!!.answersJson)[question.id]?.reviewIsCorrect)
         assertTrue(record?.detailsSummary?.startsWith("COMPLETED") == true)
         assertEquals(true, SessionJsonHelper.deserializeAnswers(record!!.answersJson)[question.id]?.reviewIsCorrect)

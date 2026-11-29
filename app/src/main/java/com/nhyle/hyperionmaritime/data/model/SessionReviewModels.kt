@@ -42,7 +42,13 @@ fun buildSessionReviewItem(
     } else {
         selectedIndex != null && selectedIndex == aligned.correctAnswerIndex
     }
-    return SessionReviewItem(aligned, selectedIndex, isCorrect, selectedIndex != null)
+    // Older practice drills saved positions in a random order that cannot be rebuilt.
+    val displayedIndex = if (trustLegacySavedGrade && savedQuestion == null && !preserveQuestionOrder) {
+        null
+    } else {
+        selectedIndex
+    }
+    return SessionReviewItem(aligned, displayedIndex, isCorrect, selectedIndex != null)
 }
 
 data class SessionReviewData(
