@@ -206,6 +206,8 @@ data class ExamResult(
 
 data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
+private val difficultyUnitRegex = Regex("""\b\d+(\.\d+)?\s*(m|ft|rpm|nm|kts|deg|°)\b""")
+
 fun classifyQuestionDifficulty(qText: String, options: List<String>, fallbackNo: Int = 0): Difficulty {
     val lower = qText.lowercase()
     val totalOptionLen = options.sumOf { it.length }
@@ -220,7 +222,7 @@ fun classifyQuestionDifficulty(qText: String, options: List<String>, fallbackNo:
             lower.contains("displacement") ||
             lower.contains("stability") ||
             lower.contains("metacentric") ||
-            Regex("""\b\d+(\.\d+)?\s*(m|ft|rpm|nm|kts|deg|°)\b""").containsMatchIn(lower)
+            difficultyUnitRegex.containsMatchIn(lower)
 
     // 2. High-level analysis / master decision making / emergency protocols
     val isEvaluation = lower.contains("immediate action") ||

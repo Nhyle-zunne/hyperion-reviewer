@@ -16,6 +16,7 @@ import androidx.compose.animation.scaleIn
 import com.nhyle.hyperionmaritime.ui.motion.hyperionPageTransition
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberDrawerState
@@ -112,6 +113,27 @@ import androidx.compose.ui.unit.sp
 import com.nhyle.hyperionmaritime.ui.motion.HyperionDialog
 import androidx.compose.ui.window.DialogProperties
 import com.nhyle.hyperionmaritime.ui.theme.LocalSpaghettiColors
+
+/** Never enter a bank-backed screen while its initial parse holds the repository lock. */
+internal fun requiresLoadedQuestionBank(screen: Screen): Boolean = when (screen) {
+    is Screen.PracticeCompetenceSelect,
+    is Screen.PracticeConfig,
+    Screen.Flashcards,
+    Screen.Topics,
+    Screen.Quiz,
+    Screen.MockHub,
+    is Screen.MockCompetence,
+    Screen.Results,
+    Screen.Vault,
+    Screen.Bookmarks,
+    Screen.MasteredQuestions,
+    Screen.Search,
+    Screen.FreePractice,
+    is Screen.QuickScanCompetenceSelect,
+    is Screen.QuickScanViewer,
+    is Screen.SessionReview -> true
+    else -> false
+}
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ReviewerViewModel by viewModels()
@@ -318,6 +340,7 @@ fun HyperionApp(viewModel: ReviewerViewModel) {
     val termsAccepted by viewModel.hasAcceptedTerms.collectAsStateWithLifecycle()
     val showBridge by viewModel.showBridge.collectAsStateWithLifecycle()
     val isRepoWarming by viewModel.isRepoWarming.collectAsStateWithLifecycle()
+    val questionBankReady by MaritimeQuestionBank.isLoadedFlow.collectAsStateWithLifecycle()
     val showResultsLoading by viewModel.showResultsLoading.collectAsStateWithLifecycle()
 
     // Handle drawer opening events emitted from ViewModel
@@ -362,6 +385,16 @@ fun HyperionApp(viewModel: ReviewerViewModel) {
                 // render paid question data from a stale transition.
                 if (!viewModel.canOpenPracticeScreen(screen)) {
                     HomeScreen(viewModel = viewModel)
+                } else if (!questionBankReady && requiresLoadedQuestionBank(screen)) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("Preparing question bank…", style = MaterialTheme.typography.bodyMedium)
+                    }
                 } else when (screen) {
                     is Screen.TermsOnboarding -> TermsOnboardingScreen(
                         viewModel = viewModel
