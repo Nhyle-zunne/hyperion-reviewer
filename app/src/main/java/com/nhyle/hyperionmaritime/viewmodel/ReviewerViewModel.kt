@@ -2317,7 +2317,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 null
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     // Full Reviewer routes must never silently downgrade to a five-question trial.
     // The separate Free Reviewer and imported-sheet flows remain accessible.
