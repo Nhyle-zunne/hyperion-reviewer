@@ -377,7 +377,10 @@ internal fun StorePopupCard(
     lifetimePurchaseInProgress: Boolean,
     onSelectLifetime: () -> Unit,
     onPurchaseLifetime: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    restoringOwnership: Boolean = false,
+    onRestorePurchases: (() -> Unit)? = null,
+    restorationMessage: String? = null
 ) {
     var shown by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
@@ -608,7 +611,8 @@ internal fun StorePopupCard(
                     if (lifetimeSelected) {
                         Button(
                             onClick = onPurchaseLifetime,
-                            enabled = canTapLifetimeUnlock(lifetimeOwned, lifetimePurchaseInProgress),
+                            enabled = !restoringOwnership &&
+                                canTapLifetimeUnlock(lifetimeOwned, lifetimePurchaseInProgress),
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accentGreen,
@@ -635,7 +639,7 @@ internal fun StorePopupCard(
                         ) != null
                         Button(
                             onClick = { onPurchaseCycle(activeCycle) },
-                            enabled = prepaidOfferAvailable,
+                            enabled = prepaidOfferAvailable && !restoringOwnership,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accentGreen,
@@ -703,6 +707,7 @@ internal fun StorePopupCard(
                     } else {
                         Button(
                             onClick = { onPurchaseCycle(activeCycle) },
+                            enabled = !restoringOwnership,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accentGreen,
@@ -723,6 +728,29 @@ internal fun StorePopupCard(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (onRestorePurchases != null && !isEntitled) {
+                        OutlinedButton(
+                            onClick = onRestorePurchases,
+                            enabled = !restoringOwnership,
+                            modifier = Modifier.fillMaxWidth()
+                                .testTag("paywall_restore_purchases_button")
+                        ) {
+                            Text(
+                                if (restoringOwnership) "CHECKING GOOGLE PLAY..."
+                                else "ALREADY SUBSCRIBED? RESTORE PURCHASES",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            )
+                        }
+                        restorationMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.testTag("paywall_restore_feedback")
                             )
                         }
                     }

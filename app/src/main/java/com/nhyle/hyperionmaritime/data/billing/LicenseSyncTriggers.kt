@@ -21,11 +21,10 @@ internal fun restoreTargetProductId(pendingProductId: String?, launchedProductId
 internal suspend fun retryOwnedPlaySubscription(
     productId: String,
     maxAttempts: Int,
-    query: suspend () -> Boolean,
-    ownedProducts: () -> Set<String>
+    queryOwnedProducts: suspend () -> Set<String>?
 ): Boolean {
     repeat(maxAttempts) { attempt ->
-        if (query() && productId in ownedProducts()) return true
+        if (productId in (queryOwnedProducts() ?: emptySet())) return true
         if (attempt < maxAttempts - 1) delay(750L * (attempt + 1))
     }
     return false

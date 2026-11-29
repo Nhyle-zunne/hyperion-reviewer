@@ -26,8 +26,8 @@ class LicenseSyncTriggersTest {
         val restored = retryOwnedPlaySubscription(
             productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
             maxAttempts = 3,
-            query = { queries++; true },
-            ownedProducts = {
+            queryOwnedProducts = {
+                queries++
                 if (queries >= 2) setOf(BillingConstants.PRODUCT_DECK_MGT_PASS) else emptySet()
             }
         )
@@ -41,8 +41,7 @@ class LicenseSyncTriggersTest {
         val restored = retryOwnedPlaySubscription(
             productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
             maxAttempts = 3,
-            query = { queries++; false },
-            ownedProducts = { setOf(BillingConstants.PRODUCT_DECK_MGT_PASS) }
+            queryOwnedProducts = { queries++; null }
         )
 
         assertFalse(restored)
@@ -53,11 +52,18 @@ class LicenseSyncTriggersTest {
         val restored = retryOwnedPlaySubscription(
             productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
             maxAttempts = 1,
-            query = { true },
-            ownedProducts = { setOf(BillingConstants.PRODUCT_OIC_NW_PASS) }
+            queryOwnedProducts = { setOf(BillingConstants.PRODUCT_OIC_NW_PASS) }
         )
 
         assertFalse(restored)
+    }
+
+    @Test fun anEmptySuccessfulPlaySnapshotCannotRestoreDeckManagement() = runTest {
+        assertFalse(retryOwnedPlaySubscription(
+            productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
+            maxAttempts = 1,
+            queryOwnedProducts = { emptySet() }
+        ))
     }
 
     @Test fun alreadyOwnedRestoreRetainsCheckoutTargetAfterBackgroundRefresh() {
