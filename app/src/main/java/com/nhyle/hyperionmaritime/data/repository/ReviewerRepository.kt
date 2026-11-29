@@ -172,6 +172,7 @@ class ReviewerRepository(
     }
 
     suspend fun saveActiveSession(
+        sessionId: String,
         track: Track,
         mode: QuizMode,
         functionId: String?,
@@ -199,7 +200,14 @@ class ReviewerRepository(
             completedCompetences = completedCompetences.joinToString(","),
             updatedTimestamp = System.currentTimeMillis()
         )
-        activeSessionDao.saveActiveSession(session)
+        database.withTransaction {
+            // Serialize against saveExamRecord: a queued autosave must not recreate an
+            // active-session row after its final result has been committed and cleared.
+            if (examRecordDao.getExamRecordById(sessionId)
+                    ?.detailsSummary?.startsWith("COMPLETED", ignoreCase = true) == true
+            ) return@withTransaction
+            activeSessionDao.saveActiveSession(session)
+        }
     }
 
     suspend fun clearActiveSession(track: Track) {

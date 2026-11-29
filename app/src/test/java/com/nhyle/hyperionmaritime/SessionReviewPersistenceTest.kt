@@ -7,6 +7,7 @@ import com.nhyle.hyperionmaritime.data.local.ExamRecordEntity
 import com.nhyle.hyperionmaritime.data.local.HyperionDatabase
 import com.nhyle.hyperionmaritime.data.local.SessionJsonHelper
 import com.nhyle.hyperionmaritime.data.model.Question
+import com.nhyle.hyperionmaritime.data.model.QuizMode
 import com.nhyle.hyperionmaritime.data.model.Track
 import com.nhyle.hyperionmaritime.data.model.UserQuestionState
 import com.nhyle.hyperionmaritime.data.model.Difficulty
@@ -158,6 +159,72 @@ class SessionReviewPersistenceTest {
         assertTrue(review.isAnswered)
         assertNull(review.selectedIndex)
         assertNull(restored[legacy.id]?.reviewOptionOrder)
+    }
+
+    @Test
+    fun completedLegacyRecordWinsOverStaleDrillAnswersAndQuestionIds() {
+        val id = "legacy-final"
+        val completed = ExamRecordEntity(
+            id, 2L, Track.ENGINE_MGT.name, "PRACTICE", 1, 2, 50.0, false,
+            2, 1, "COMPLETED", "C1-Q1,C1-Q2",
+            """[{"qid":"C1-Q1","sel":0,"sub":true,"cor":true},{"qid":"C1-Q2","sel":1,"sub":true,"cor":false}]"""
+        )
+        val staleDrill = DrillSessionEntity(
+            id = id, track = Track.ENGINE_MGT.name, questionIds = "C1-Q3,C1-Q4",
+            answersJson = """[{"qid":"C1-Q3","sel":0,"sub":true,"cor":false}]"""
+        )
+
+        val source = SessionJsonHelper.selectReviewSource(completed, staleDrill)
+        val restored = SessionJsonHelper.deserializeAnswers(source.answersJson)
+
+        assertEquals("C1-Q1,C1-Q2", source.questionIds)
+        assertEquals(setOf("C1-Q1", "C1-Q2"), restored.keys)
+        assertEquals(true, restored["C1-Q1"]?.isCorrect)
+        assertEquals(false, restored["C1-Q2"]?.isCorrect)
+        assertNull(restored["C1-Q1"]?.reviewIsCorrect)
+        val reviewed = listOf("C1-Q1", "C1-Q2").map { questionId ->
+            buildSessionReviewItem(question().copy(id = questionId), restored[questionId], id, false, true)
+        }
+        assertEquals(1, reviewed.count { it.isMissed })
+        assertNull(reviewed[1].selectedIndex)
+    }
+
+    @Test
+    fun lateActiveAutosaveCannotResurrectCompletedSession() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = ReviewerRepository(HyperionDatabase.getInstance(context))
+        val id = "active-race-${System.nanoTime()}"
+        val track = Track.ENGINE_MGT
+
+        repository.saveActiveSession(
+            track = track, mode = QuizMode.PRACTICE, functionId = "F1", competenceId = "C1",
+            currentQuestionIndex = 0, timeRemainingSeconds = 0,
+            questionIds = listOf("C1-Q1"), answers = emptyMap(), sessionId = id
+        )
+        assertEquals("C1-Q1", repository.getActiveSessionForTrackOnce(track.name)?.questionIds)
+
+        repository.saveExamRecord(
+            com.nhyle.hyperionmaritime.data.model.ExamResult(
+                examId = id, timestamp = 2L, track = track, mode = QuizMode.PRACTICE,
+                totalQuestions = 1, correctCount = 1, rawPointsEarned = 1, maxPointsPossible = 1,
+                overallPercentage = 100.0, isOverallPassed = true,
+                functionScores = emptyList(), competenceScores = emptyList(),
+                questionStates = completedReviewStates(
+                    listOf(question()),
+                    mapOf("C1-Q1" to UserQuestionState("C1-Q1", selectedIndex = 0))
+                )
+            ),
+            listOf("C1-Q1")
+        )
+        repository.clearActiveSession(track)
+
+        repository.saveActiveSession(
+            track = track, mode = QuizMode.PRACTICE, functionId = "F1", competenceId = "C1",
+            currentQuestionIndex = 0, timeRemainingSeconds = 0,
+            questionIds = listOf("C1-Q1"), answers = emptyMap(), sessionId = id
+        )
+
+        assertNull(repository.getActiveSessionForTrackOnce(track.name))
     }
 
     @Test

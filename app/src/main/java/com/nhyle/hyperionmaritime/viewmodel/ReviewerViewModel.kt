@@ -4111,6 +4111,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun autoSaveCurrentSession(): kotlinx.coroutines.Job? {
+        if (_isExamSubmitted.value) return null
         val questions = _activeQuestions.value
         if (questions.isEmpty()) return null
         val track = _selectedTrack.value
@@ -4212,6 +4213,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             repository.saveDrillSession(drillSession)
             repository.insertOrUpdateExamRecord(inProgressRecord)
             repository.saveActiveSession(
+                sessionId = inProgressRecord.id,
                 track = track,
                 mode = mode,
                 functionId = _activeFunctionId.value,
@@ -4646,16 +4648,12 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             val record = repository.getExamRecordById(sessionId)
             val trackName = drill?.track ?: record?.track ?: return@launch
             val completedRecord = record?.takeIf {
-                it.detailsSummary.startsWith("COMPLETED") && it.totalQuestions > 0
+                it.detailsSummary.startsWith("COMPLETED", ignoreCase = true) && it.totalQuestions > 0
             }
+            val source = SessionJsonHelper.selectReviewSource(record, drill)
             val recordAnswers = completedRecord?.let { SessionJsonHelper.deserializeAnswers(it.answersJson) }
             val hasFinalReview = recordAnswers?.values?.any { it.reviewIsCorrect != null } == true
-            val drillQuestionIds = drill?.questionIds?.takeIf { it.isNotBlank() }
-            val qIdsRaw = if (hasFinalReview) {
-                completedRecord!!.questionIds
-            } else {
-                drillQuestionIds ?: record?.questionIds.orEmpty()
-            }
+            val qIdsRaw = source.questionIds
             val competence = drill?.competence ?: record?.competence
             val part = drill?.part ?: record?.part
             val modeName = drill?.mode ?: record?.mode
@@ -4675,13 +4673,9 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 }.filter { it.id in qIdSet }
             }
 
-            val answers = if (hasFinalReview) {
-                recordAnswers!!.toMutableMap()
-            } else {
-                val raw = drill?.answersJson?.takeIf { it.isNotBlank() } ?: record?.answersJson.orEmpty()
-                SessionJsonHelper.deserializeAnswers(raw).toMutableMap()
-            }
-            snapshot?.takeIf { usingSnapshot }?.selectedAnswers?.forEach { (qid, sel) ->
+            val answers = SessionJsonHelper.deserializeAnswers(source.answersJson).toMutableMap()
+            // A completed result must not inherit extra answers from an older autosave.
+            snapshot?.takeIf { usingSnapshot && completedRecord == null }?.selectedAnswers?.forEach { (qid, sel) ->
                 val idx = sel.toIntOrNull()
                 if (idx != null && !answers.containsKey(qid)) {
                     answers[qid] = UserQuestionState(questionId = qid, selectedIndex = idx)
@@ -4821,6 +4815,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
 
             viewModelScope.launch {
                 repository.saveActiveSession(
+                    sessionId = record.id,
                     track = track,
                     mode = mode,
                     functionId = null,
