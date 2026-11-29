@@ -1,9 +1,16 @@
 package com.nhyle.hyperionmaritime.data.local
 
 import android.content.Context
-import org.json.JSONArray
+import android.util.AtomicFile
+import android.util.JsonReader
+import android.util.JsonToken
+import android.util.JsonWriter
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.InputStream
+import java.io.OutputStreamWriter
+import java.math.BigDecimal
 
 data class DeletedSession(
     val sessionId: String,
@@ -46,84 +53,249 @@ object DeletedSessionManager {
         }
     }
 
+    /** The trash screen needs only labels, not potentially megabytes of saved answer snapshots. */
+    @Synchronized
     fun loadDeletedSessions(context: Context?): List<DeletedSession> {
         val file = getStorageFile(context) ?: return emptyList()
-        if (!file.exists()) return emptyList()
-        try {
-            val content = file.readText()
-            val jsonArray = JSONArray(content)
-            val list = mutableListOf<DeletedSession>()
-            val now = System.currentTimeMillis()
-            val thirtyDaysMs = 30L * 24 * 60 * 60 * 1000
-            var hasExpired = false
-
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val deletedTimestamp = obj.optLong("deletedTimestamp", now)
-                if (now - deletedTimestamp > thirtyDaysMs) {
-                    hasExpired = true
-                    continue
+        return try {
+            val result = mutableListOf<DeletedSession>()
+            val expiredIds = mutableSetOf<String>()
+            AtomicFile(file).openRead().use { input ->
+                JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        val entry = readEntry(reader, withPayload = false)
+                        if (System.currentTimeMillis() - entry.deletedTimestamp <= RETENTION_MS) {
+                            result.add(entry)
+                        } else {
+                            expiredIds.add(entry.sessionId)
+                        }
+                    }
+                    reader.endArray()
                 }
-                list.add(
-                    DeletedSession(
-                        sessionId = obj.getString("sessionId"),
-                        trackName = obj.getString("trackName"),
-                        label = obj.getString("label"),
-                        date = obj.getString("date"),
-                        progress = obj.getString("progress"),
-                        examRecordJson = obj.optString("examRecordJson", ""),
-                        drillSessionJson = obj.optString("drillSessionJson", ""),
-                        snapshotJson = obj.optString("snapshotJson", null),
-                        deletedTimestamp = deletedTimestamp
-                    )
-                )
             }
-            if (hasExpired) {
-                saveDeletedSessions(context, list)
-            }
-            return list
+            // Preserve the existing 30-day trash expiry, using an atomic streaming rewrite.
+            // A malformed legacy archive can contain duplicate IDs; never prune a live entry.
+            expiredIds.removeAll(result.map { it.sessionId }.toSet())
+            if (expiredIds.isNotEmpty()) rewrite(context, alsoRemove = expiredIds)
+            result
+        } catch (_: FileNotFoundException) {
+            emptyList()
         } catch (_: Exception) {
-            return emptyList()
+            emptyList()
         }
     }
 
-    fun saveDeletedSessions(context: Context?, sessions: List<DeletedSession>) {
+    /** Hydrate exactly one entry at restore time; the metadata list deliberately omits its payloads. */
+    @Synchronized
+    fun loadDeletedSession(context: Context?, sessionId: String): DeletedSession? {
+        val file = getStorageFile(context) ?: return null
+        return try {
+            val atomic = AtomicFile(file)
+            val ids = readRawIds(atomic)
+            atomic.openRead().use { input ->
+                JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
+                    reader.beginArray()
+                    for (id in ids) {
+                        if (id == sessionId) {
+                            val entry = readEntry(reader, withPayload = true)
+                            if (System.currentTimeMillis() - entry.deletedTimestamp <= RETENTION_MS) return entry
+                            // An older malformed file may also contain a newer entry with this ID.
+                            continue
+                        }
+                        reader.skipValue()
+                    }
+                    reader.endArray()
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
+
+    private fun JsonReader.readStringOrEmpty(): String = when (peek()) {
+        JsonToken.NULL -> { nextNull(); "" }
+        else -> nextString()
+    }
+
+    private fun readEntry(reader: JsonReader, withPayload: Boolean): DeletedSession {
+        var id = ""
+        var track = ""
+        var label = ""
+        var date = ""
+        var progress = ""
+        var exam = ""
+        var drill = ""
+        var snapshot: String? = null
+        var timestamp = System.currentTimeMillis()
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "sessionId" -> id = reader.readStringOrEmpty()
+                "trackName" -> track = reader.readStringOrEmpty()
+                "label" -> label = reader.readStringOrEmpty()
+                "date" -> date = reader.readStringOrEmpty()
+                "progress" -> progress = reader.readStringOrEmpty()
+                "examRecordJson" -> if (withPayload) exam = reader.readStringOrEmpty() else reader.skipValue()
+                "drillSessionJson" -> if (withPayload) drill = reader.readStringOrEmpty() else reader.skipValue()
+                "snapshotJson" -> if (!withPayload || reader.peek() == JsonToken.NULL) {
+                    reader.skipValue()
+                } else {
+                    snapshot = reader.nextString()
+                }
+                "deletedTimestamp" -> timestamp = reader.nextLong()
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        return DeletedSession(id, track, label, date, progress, exam, drill, snapshot, timestamp)
+    }
+
+    private fun writeEntry(writer: JsonWriter, ds: DeletedSession) {
+        writer.beginObject()
+        writer.name("sessionId").value(ds.sessionId)
+        writer.name("trackName").value(ds.trackName)
+        writer.name("label").value(ds.label)
+        writer.name("date").value(ds.date)
+        writer.name("progress").value(ds.progress)
+        writer.name("examRecordJson").value(ds.examRecordJson)
+        writer.name("drillSessionJson").value(ds.drillSessionJson)
+        writer.name("snapshotJson").value(ds.snapshotJson)
+        writer.name("deletedTimestamp").value(ds.deletedTimestamp)
+        writer.endObject()
+    }
+
+    /** Accepts fully hydrated entries only; never pass metadata from [loadDeletedSessions]. */
+    @Synchronized
+    internal fun saveDeletedSessions(context: Context?, sessions: List<DeletedSession>) {
+        if (sessions.any { it.examRecordJson.isBlank() && it.drillSessionJson.isBlank() && it.snapshotJson.isNullOrBlank() }) return
         try {
             val file = getStorageFile(context) ?: return
-            val jsonArray = JSONArray()
-            sessions.forEach { ds ->
-                val obj = JSONObject().apply {
-                    put("sessionId", ds.sessionId)
-                    put("trackName", ds.trackName)
-                    put("label", ds.label)
-                    put("date", ds.date)
-                    put("progress", ds.progress)
-                    put("examRecordJson", ds.examRecordJson)
-                    put("drillSessionJson", ds.drillSessionJson)
-                    put("snapshotJson", ds.snapshotJson)
-                    put("deletedTimestamp", ds.deletedTimestamp)
-                }
-                jsonArray.put(obj)
+            val atomic = AtomicFile(file)
+            val output = atomic.startWrite()
+            try {
+                val writer = JsonWriter(OutputStreamWriter(output, Charsets.UTF_8))
+                writer.beginArray()
+                sessions.forEach { writeEntry(writer, it) }
+                writer.endArray()
+                writer.flush()
+                atomic.finishWrite(output)
+            } catch (e: Exception) {
+                atomic.failWrite(output)
+                throw e
             }
-            file.writeText(jsonArray.toString())
-        } catch (_: Exception) {}
+        } catch (_: Exception) { }
     }
 
-    fun addDeletedSession(context: Context?, session: DeletedSession) {
-        val current = loadDeletedSessions(context).toMutableList()
-        current.removeAll { it.sessionId == session.sessionId }
-        current.add(0, session)
-        saveDeletedSessions(context, current)
+    /** Copy JSON values without allocating the old trash array or any saved snapshot. */
+    private fun copyValue(reader: JsonReader, writer: JsonWriter) {
+        when (reader.peek()) {
+            JsonToken.BEGIN_ARRAY -> {
+                reader.beginArray()
+                writer.beginArray()
+                while (reader.hasNext()) copyValue(reader, writer)
+                reader.endArray()
+                writer.endArray()
+            }
+            JsonToken.BEGIN_OBJECT -> {
+                reader.beginObject()
+                writer.beginObject()
+                while (reader.hasNext()) {
+                    writer.name(reader.nextName())
+                    copyValue(reader, writer)
+                }
+                reader.endObject()
+                writer.endObject()
+            }
+            JsonToken.STRING -> writer.value(reader.nextString())
+            JsonToken.NUMBER -> writer.value(BigDecimal(reader.nextString()))
+            JsonToken.BOOLEAN -> writer.value(reader.nextBoolean())
+            JsonToken.NULL -> { reader.nextNull(); writer.nullValue() }
+            else -> error("Unexpected JSON token")
+        }
     }
 
-    fun removeDeletedSession(context: Context?, sessionId: String) {
-        val current = loadDeletedSessions(context).toMutableList()
-        current.removeAll { it.sessionId == sessionId }
-        saveDeletedSessions(context, current)
+    /** Read only IDs in the first pass so the second pass can copy every entry untouched. */
+    private fun readRawIds(atomic: AtomicFile): List<String> {
+        val ids = mutableListOf<String>()
+        val input = try { atomic.openRead() } catch (_: FileNotFoundException) { return ids }
+        input.use {
+            JsonReader(it.reader(Charsets.UTF_8)).use { reader ->
+                reader.beginArray()
+                while (reader.hasNext()) ids.add(readEntry(reader, withPayload = false).sessionId)
+                reader.endArray()
+            }
+        }
+        return ids
     }
+
+    private fun rewrite(
+        context: Context?,
+        sessionToRemove: String? = null,
+        prepend: DeletedSession? = null,
+        alsoRemove: Set<String> = emptySet()
+    ): Boolean {
+        val file = getStorageFile(context) ?: return false
+        val atomic = AtomicFile(file)
+        // A malformed existing file must not be replaced by an empty list.
+        val ids = try { readRawIds(atomic) } catch (_: Exception) { return false }
+        val original: InputStream? = try {
+            atomic.openRead()
+        } catch (_: FileNotFoundException) {
+            null
+        } catch (_: Exception) {
+            return false
+        }
+        var output: java.io.FileOutputStream? = null
+        try {
+            output = atomic.startWrite()
+            val writer = JsonWriter(OutputStreamWriter(output, Charsets.UTF_8))
+            writer.beginArray()
+            if (prepend != null) writeEntry(writer, prepend)
+            if (original != null) {
+                JsonReader(original.reader(Charsets.UTF_8)).use { reader ->
+                    reader.beginArray()
+                    for (id in ids) {
+                        if (id == sessionToRemove || id in alsoRemove) reader.skipValue() else copyValue(reader, writer)
+                    }
+                    reader.endArray()
+                }
+            }
+            writer.endArray()
+            writer.flush()
+            atomic.finishWrite(output)
+            return true
+        } catch (_: Exception) {
+            if (output != null) atomic.failWrite(output)
+            return false
+        } finally {
+            try { original?.close() } catch (_: Exception) { }
+        }
+    }
+
+    @Synchronized
+    fun addDeletedSession(context: Context?, session: DeletedSession): Boolean {
+        // A stale second delete must never replace the only complete backup with empty metadata.
+        if (session.examRecordJson.isBlank() && session.drillSessionJson.isBlank() && session.snapshotJson.isNullOrBlank()) {
+            return false
+        }
+        // Another delete can race between the individual Room and snapshot deletions.
+        // Preserve the FIRST complete archive and refuse any later same-ID replacement.
+        val file = getStorageFile(context) ?: return false
+        val ids = try { readRawIds(AtomicFile(file)) } catch (_: Exception) { return false }
+        if (session.sessionId in ids) return false
+        return rewrite(context, session.sessionId, prepend = session)
+    }
+
+    @Synchronized
+    fun removeDeletedSession(context: Context?, sessionId: String): Boolean =
+        rewrite(context, sessionId)
 
     fun permanentlyDeleteSession(context: Context?, sessionId: String) {
-        removeDeletedSession(context, sessionId)
+        if (!removeDeletedSession(context, sessionId)) return
         if (context != null) {
             try {
                 ActiveSessionSnapshotManager.deleteSnapshot(context, sessionId)

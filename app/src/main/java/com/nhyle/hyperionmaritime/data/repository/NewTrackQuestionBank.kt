@@ -10,6 +10,7 @@ import com.nhyle.hyperionmaritime.data.model.Track
 
 object NewTrackQuestionBank {
     private const val TAG = "NewTrackQuestionBank"
+    private val difficultyUnitRegex = Regex("""\b\d+(\.\d+)?\s*(m|ft|rpm|nm|kts|deg|°)\b""")
 
     private val cachedQuestions: List<Question> by lazy {
         loadAllQuestions()
@@ -221,7 +222,7 @@ object NewTrackQuestionBank {
                 lower.contains("displacement") ||
                 lower.contains("stability") ||
                 lower.contains("metacentric") ||
-                Regex("""\b\d+(\.\d+)?\s*(m|ft|rpm|nm|kts|deg|°)\b""").containsMatchIn(lower)
+                difficultyUnitRegex.containsMatchIn(lower)
 
         // 2. High-level analysis / master decision making
         val isEvaluation = lower.contains("immediate action") ||

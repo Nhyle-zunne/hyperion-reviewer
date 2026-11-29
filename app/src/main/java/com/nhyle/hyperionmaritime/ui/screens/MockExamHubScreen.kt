@@ -97,7 +97,7 @@ fun MockExamHubScreen(
     val selectedMockFunctions by viewModel.selectedMockFunctions.collectAsState()
     val allTrackCompetences = MaritimeCompetenceRegistry.getCompetencesForTrack(selectedTrack)
     val competences = if (!selectedMockFunctions.isNullOrEmpty()) {
-        allTrackCompetences.filter { it.functionId in selectedMockFunctions!! }
+        allTrackCompetences.filter { it.functionId in selectedMockFunctions.orEmpty() }
     } else {
         allTrackCompetences
     }
@@ -488,7 +488,8 @@ fun MockExamHubScreen(
     }
 
     // Entry Confirmation Dialog (Before Opening a Competence)
-    if (pendingCompetenceId != null) {
+    val confirmedCompetenceId = pendingCompetenceId
+    if (confirmedCompetenceId != null) {
         AlertDialog(
             onDismissRequest = { pendingCompetenceId = null },
             modifier = Modifier.border(BorderStroke(1.5.dp, colors.border), RectangleShape),
@@ -512,9 +513,8 @@ fun MockExamHubScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val cid = pendingCompetenceId!!
                         pendingCompetenceId = null
-                        viewModel.openMockCompetence(cid)
+                        viewModel.openMockCompetence(confirmedCompetenceId)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.primary,
