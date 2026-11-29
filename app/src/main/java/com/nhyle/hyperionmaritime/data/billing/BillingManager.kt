@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
@@ -839,6 +841,8 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
 
     private val lastRequestedCycles = java.util.concurrent.ConcurrentHashMap<String, BillingCycle>()
     @Volatile private var checkoutFlowProductId: String? = null
+    private val playSubscriptionRefreshMutex = Mutex()
+    private val alreadyOwnedRecoveries = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private var reconnectDelayMs = 1000L
 
@@ -1085,34 +1089,62 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
      * BillingClient returned an authoritative successful snapshot while the device
      * had validated internet; callers must not link a stale cached token after failure.
      */
-    suspend fun queryPurchasesAsync(): Boolean = withContext(Dispatchers.IO) {
-        if (!billingClient.isReady) {
-            Log.w(TAG, "BillingClient not ready for queryPurchasesAsync")
-            return@withContext false
-        }
-        if (!hasValidatedInternet()) {
-            Log.i(TAG, "Skipping Play ownership refresh without validated internet")
-            return@withContext false
-        }
+    suspend fun queryPurchasesAsync(): Boolean = queryCurrentOwnedPlayProducts() != null
 
-        val params = QueryPurchasesParams.newBuilder()
-            .setProductType(BillingClient.ProductType.SUBS)
-            .build()
-
-        try {
-            val result = billingClient.queryPurchasesAsync(params)
-            if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                // Return success only if processPurchases actually applied this snapshot.
-                // Connectivity can disappear between the query and the cache update.
-                processPurchases(result.purchasesList)
-            } else {
-                Log.w(TAG, "queryPurchasesAsync response not OK: ${result.billingResult.debugMessage}")
-                false
+    /** Returns only the products in the successful, just-applied Play snapshot. */
+    private suspend fun queryCurrentOwnedPlayProducts(): Set<String>? = withContext(Dispatchers.IO) {
+        // Serialize the Play snapshot and its disk/cache application. An older,
+        // slower query must not overwrite a newer restore.
+        playSubscriptionRefreshMutex.withLock {
+            if (!billingClient.isReady) {
+                Log.w(TAG, "BillingClient not ready for queryPurchasesAsync")
+                return@withLock null
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Exception restoring purchases: ${e.message}")
-            false
+            if (!hasValidatedInternet()) {
+                Log.i(TAG, "Skipping Play ownership refresh without validated internet")
+                return@withLock null
+            }
+
+            val params = QueryPurchasesParams.newBuilder()
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build()
+
+            try {
+                val result = billingClient.queryPurchasesAsync(params)
+                if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                    // Return success only if processPurchases actually applied this snapshot.
+                    // Connectivity can disappear between the query and the cache update.
+                    if (processPurchases(result.purchasesList)) {
+                        result.purchasesList
+                            .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                            .flatMap { it.products }
+                            .toSet()
+                    } else null
+                } else {
+                    Log.w(TAG, "queryPurchasesAsync response not OK: ${result.billingResult.debugMessage}")
+                    null
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception restoring purchases: ${e.message}")
+                null
+            }
         }
+    }
+
+    /** Restores an existing Play subscription; never grants access from a stale cached token. */
+    suspend fun restoreOwnedPlaySubscription(productId: String, retry: Boolean = false): Boolean {
+        if (!billingClient.isReady) startConnection()
+        val connected = withTimeoutOrNull(15_000L) {
+            _entitlements.first { it.billingConnected }
+        } != null
+        if (!connected) return false
+        val restored = retryOwnedPlaySubscription(
+            productId = productId,
+            maxAttempts = if (retry) 3 else 1,
+            queryOwnedProducts = { queryCurrentOwnedPlayProducts() }
+        )
+        if (restored) syncAccountAfterPlayPurchaseChanged()
+        return restored
     }
 
     fun queryPurchasesOnResume() {
@@ -1122,7 +1154,8 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
             // Do NOT re-fetch Supabase website licenses on every app resume.
             val checkoutPending = checkoutFlowProductId != null ||
                 _entitlements.value.pendingPurchaseProductId != null
-            checkoutFlowProductId = null
+            // The Play callback can arrive after this refresh. Only the callback
+            // or a failed launch may clear its checkout target.
             if (!billingClient.isReady) startConnection()
             val connected = withTimeoutOrNull(15_000L) {
                 _entitlements.first { it.billingConnected }
@@ -1150,6 +1183,7 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
+        val launchedProductId = checkoutFlowProductId
         checkoutFlowProductId = null
         scope.launch {
             when (billingResult.responseCode) {
@@ -1177,21 +1211,23 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                     }
                 }
                 BillingClient.BillingResponseCode.USER_CANCELED -> {
-                    val productId = _entitlements.value.pendingPurchaseProductId
+                    val productId = restoreTargetProductId(
+                        _entitlements.value.pendingPurchaseProductId, launchedProductId
+                    )
                     productId?.let { clearPendingBillingCycle(it) }
                     Log.i(TAG, "Purchase cancelled by user")
                     _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }
                 }
                 BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                    val productId = _entitlements.value.pendingPurchaseProductId
-                    productId?.let { clearPendingBillingCycle(it) }
-                    Log.i(TAG, "Item already owned. Re-querying purchases to restore entitlement.")
-                    _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }
-                    queryPurchasesAsync()
-                    syncAccountAfterPlayPurchaseChanged()
+                    val productId = restoreTargetProductId(
+                        _entitlements.value.pendingPurchaseProductId, launchedProductId
+                    )
+                    recoverAlreadyOwnedPlaySubscription(productId)
                 }
                 else -> {
-                    val productId = _entitlements.value.pendingPurchaseProductId
+                    val productId = restoreTargetProductId(
+                        _entitlements.value.pendingPurchaseProductId, launchedProductId
+                    )
                     productId?.let { clearPendingBillingCycle(it) }
                     Log.e(TAG, "Purchase flow error: code=${billingResult.responseCode}, msg=${billingResult.debugMessage}")
                     _entitlements.update {
@@ -1202,6 +1238,33 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                     }
                 }
             }
+        }
+    }
+
+    /** Used for both asynchronous Play callbacks and synchronous checkout rejections. */
+    private suspend fun recoverAlreadyOwnedPlaySubscription(productId: String?) {
+        // Google Play may report the same response both from launchBillingFlow
+        // and from onPurchasesUpdated. One in-flight recovery is enough.
+        val recoveryKey = productId ?: ""
+        if (!alreadyOwnedRecoveries.add(recoveryKey)) return
+        try {
+            productId?.let { clearPendingBillingCycle(it) }
+            Log.i(TAG, "Item already owned. Re-querying purchases to restore entitlement.")
+            _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }
+            val restored = if (productId != null) {
+                restoreOwnedPlaySubscription(productId, retry = true)
+            } else {
+                // No target is known, so a generic successful query is not proof of restoration.
+                queryPurchasesAsync()
+                false
+            }
+            if (!restored) {
+                _entitlements.update {
+                    it.copy(errorMessage = "Google Play reports an existing subscription, but Hyperion could not restore it. Check the purchasing Google Play account, then tap Restore Purchases in Bond Store.")
+                }
+            }
+        } finally {
+            alreadyOwnedRecoveries.remove(recoveryKey)
         }
     }
 
@@ -2117,7 +2180,9 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
         checkoutFlowProductId = productId
         _entitlements.update { it.copy(pendingPurchaseProductId = productId, errorMessage = null) }
         val result = billingClient.launchBillingFlow(activity, flowParams)
-        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+        if (result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            scope.launch { recoverAlreadyOwnedPlaySubscription(productId) }
+        } else if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             clearPendingBillingCycle(productId)
             _entitlements.update {
                 it.copy(

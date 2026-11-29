@@ -77,6 +77,7 @@ fun PaywallDialog(
     val billingManager = viewModel.billingManager
     val selectedTrack by viewModel.selectedTrack.collectAsStateWithLifecycle()
     val playEntitlements by billingManager.entitlements.collectAsStateWithLifecycle()
+    val accountState by SupabaseAccountManager.state.collectAsStateWithLifecycle()
     val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
 
     // triggerPaywall(track) records the exact track. The selected track is only a
@@ -84,7 +85,7 @@ fun PaywallDialog(
     val effectiveTrack = targetTrack ?: selectedTrack
     val productId = paywallProductIdForTrack(effectiveTrack)
     val storeColors = rememberStoreColors(isDark = isDarkMode)
-    val isEntitled = remember(playEntitlements, effectiveTrack) {
+    val isEntitled = remember(playEntitlements, accountState, effectiveTrack) {
         viewModel.isTrackUnlocked(effectiveTrack)
     }
     val activeBadgeText = "ACTIVE & UNLOCKED"
@@ -100,10 +101,25 @@ fun PaywallDialog(
     var lifetimeCheckoutReady by remember { mutableStateOf(false) }
     var lifetimePurchaseInProgress by remember { mutableStateOf(false) }
     var lifetimeError by remember { mutableStateOf<String?>(null) }
+    var restoringOwnership by remember(effectiveTrack) { mutableStateOf(false) }
+    var restorationFeedback by remember(effectiveTrack) { mutableStateOf<String?>(null) }
 
     // Preload when the paywall opens; do not delay selection with a network request.
     androidx.compose.runtime.LaunchedEffect(effectiveTrack) {
         lifetimeCheckoutReady = SupabaseAccountManager.isLifetimeCheckoutAvailable(context)
+    }
+
+    // A returning subscriber may reach the paywall before Play Billing restores
+    // ownership. Reuse the verified restore/link path without starting checkout.
+    androidx.compose.runtime.LaunchedEffect(effectiveTrack) {
+        if (!viewModel.isTrackUnlocked(effectiveTrack)) {
+            restoringOwnership = true
+            try {
+                billingManager.restoreOwnedPlaySubscription(productId)
+            } finally {
+                restoringOwnership = false
+            }
+        }
     }
 
     val launchLifetimePurchase: (String) -> Unit = { product ->
@@ -148,6 +164,28 @@ fun PaywallDialog(
                     context, effectiveTrack
                 ) >= 253_000_000_000_000L,
                 lifetimePurchaseInProgress = lifetimePurchaseInProgress,
+                restoringOwnership = restoringOwnership,
+                restorationMessage = restorationFeedback ?: playEntitlements.errorMessage,
+                onRestorePurchases = {
+                    scope.launch {
+                        restoringOwnership = true
+                        restorationFeedback = null
+                        try {
+                            val restored = billingManager.restoreOwnedPlaySubscription(
+                                productId, retry = true
+                            )
+                            restorationFeedback = if (restored) {
+                                "Google Play subscription found. If access is still locked, " +
+                                    "sign in to the Hyperion account used when purchasing."
+                            } else {
+                                "No active pass could be restored. Check the purchasing " +
+                                    "Google Play account and your internet connection."
+                            }
+                        } finally {
+                            restoringOwnership = false
+                        }
+                    }
+                },
                 onSelectLifetime = { lifetimeSelected = true },
                 onPurchaseLifetime = {
                     val product = lifetimeProductId
