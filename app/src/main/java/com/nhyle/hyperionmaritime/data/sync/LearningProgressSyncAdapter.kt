@@ -11,6 +11,7 @@ import com.nhyle.hyperionmaritime.data.local.QuestionAttemptHistoryManager
 import com.nhyle.hyperionmaritime.data.local.SessionJsonHelper
 import com.nhyle.hyperionmaritime.data.local.QuestionAttemptRecord
 import com.nhyle.hyperionmaritime.data.local.QuestionHistoryEntry
+import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStorageException
 import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
 import com.nhyle.hyperionmaritime.data.model.Difficulty
 import com.nhyle.hyperionmaritime.data.model.Question
@@ -39,15 +40,17 @@ object LearningProgressSyncAdapter {
     private const val QUESTION_ATTEMPTS_KEY = "hyperion-question-attempt-history"
     private const val DELETIONS_KEY = "hyperion-progress-deletions"
 
-    /** Keep syncing bookmarks even if the local mastery set exceeds cloud limits. */
-    internal fun mergeMasteryWithinCapacity(context: Context, owner: String, raw: String?): String? =
+    /** Keep syncing bookmarks when local mastery storage or capacity prevents a merge. */
+    internal fun mergeMasteryForBookmarkSync(context: Context, owner: String, verifiedCloud: String?): String? =
         try {
-            QuestionMasteryStore.mergeCloud(context, owner, raw)
+            QuestionMasteryStore.mergeCloud(context, owner, verifiedCloud).takeUnless { it == "[]" }
+        } catch (_: QuestionMasteryStorageException) {
+            verifiedCloud
         } catch (error: IllegalArgumentException) {
             if (error.message?.startsWith("Mastery cloud capacity reached;") != true) throw error
             // Reuse verified cloud mastery to avoid unnecessary server revisions;
             // when absent, SQL preserves the existing value on older snapshots.
-            raw
+            verifiedCloud
         }
 
     /** Fingerprint just locally persisted study collections, never session tokens
@@ -66,7 +69,7 @@ object LearningProgressSyncAdapter {
         val storage = remote?.optJSONObject("storage") ?: JSONObject()
         if (owner != null) {
             val raw = storage.opt("hyperion-mastered").takeUnless { it == JSONObject.NULL } as? String
-            storage.put("hyperion-mastered", mergeMasteryWithinCapacity(appContext, owner, raw) ?: JSONObject.NULL)
+            storage.put("hyperion-mastered", mergeMasteryForBookmarkSync(appContext, owner, raw) ?: JSONObject.NULL)
         }
         val remoteDeletionLedger = runCatching { JSONObject(storage.optString(DELETIONS_KEY, "{}")) }.getOrNull()
         val deletionLedger = LearningProgressDeletionLedger.merge(appContext, remoteDeletionLedger)
@@ -107,7 +110,7 @@ object LearningProgressSyncAdapter {
         val appContext = context.applicationContext
         if (owner != null) {
             val raw = storage.opt("hyperion-mastered").takeUnless { it == JSONObject.NULL } as? String
-            mergeMasteryWithinCapacity(appContext, owner, raw)
+            mergeMasteryForBookmarkSync(appContext, owner, raw)
         }
         val database = HyperionDatabase.getInstance(appContext)
         val remoteDeletionLedger = runCatching { JSONObject(storage.optString(DELETIONS_KEY, "{}")) }.getOrNull()

@@ -2,6 +2,7 @@ package com.nhyle.hyperionmaritime.data.mastery
 
 import android.content.Context
 import com.nhyle.hyperionmaritime.data.model.Track
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -13,6 +14,8 @@ data class QuestionMasteryState(
     val mastered: Set<MasteryQuestionKey> = emptySet(),
     val storageError: Boolean = false
 )
+
+internal class QuestionMasteryStorageException(cause: Exception) : IllegalStateException(cause)
 
 /** Offline-first marks. False records are durable tombstones for cross-device unmarking. */
 internal object QuestionMasteryStore {
@@ -64,7 +67,7 @@ internal object QuestionMasteryStore {
     /** Newer timestamp wins; on an equal timestamp an unmark wins. Never replace the local collection. */
     @Synchronized
     fun mergeCloud(context: Context, owner: String, raw: String?): String {
-        val entries = read(context, owner)
+        val entries = accessLocalStorage { read(context, owner) }
         if (raw == null) return serialize(entries.values.filter(::cloudEligible))
         require(raw.length <= 262_144) { "Mastery cloud payload exceeds limit" }
         val decoded = JSONArray(raw)
@@ -81,10 +84,18 @@ internal object QuestionMasteryStore {
             }
         }
         if (changed) {
-            save(context, owner, entries)
+            accessLocalStorage { save(context, owner, entries) }
             if (mutableState.value.owner == owner) publish(owner, entries)
         }
         return serialize(entries.values.filter(::cloudEligible))
+    }
+
+    private inline fun <T> accessLocalStorage(action: () -> T): T = try {
+        action()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        throw QuestionMasteryStorageException(error)
     }
 
     private fun read(context: Context, owner: String?): MutableMap<MasteryQuestionKey, Mark> {

@@ -1,14 +1,19 @@
 package com.nhyle.hyperionmaritime.data.mastery
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.nhyle.hyperionmaritime.data.model.Track
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressSyncAdapter
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +27,7 @@ class QuestionMasteryStoreTest {
     private val prefs = context.getSharedPreferences("hyperion_question_mastery", Context.MODE_PRIVATE)
     private val first = MasteryQuestionKey(Track.DECK_OIC_NW, "D-F1-C1-014")
     private val second = MasteryQuestionKey(Track.GMDSS_GOC, "G-C1-P10-004")
+    private val cloudTombstone = """[{"track_id":"DECK_OIC_NW","question_id":"D-F1-C1-014","mastered":false,"changed_at_ms":123}]"""
 
     @Test
     fun retainsTimestampsAndUnmarksForCrossDeviceMerging() {
@@ -102,7 +108,61 @@ class QuestionMasteryStoreTest {
                 .put("mastered", true).put("changed_at_ms", index + 1L))
         }
         assertTrue(prefs.edit().putString(owner, localMarks.toString()).commit())
-        assertNull(LearningProgressSyncAdapter.mergeMasteryWithinCapacity(context, owner, null))
+        assertNull(LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, null))
         assertEquals(3001, JSONArray(prefs.getString(owner, "[]")).length())
+    }
+
+    @Test
+    fun corruptLocalMasteryPreservesCloudMasteryForBookmarkSync() {
+        val owner = "corrupt-mastery-owner"
+        val corrupt = "invalid JSON"
+        assertTrue(prefs.edit().putString(owner, corrupt).commit())
+
+        assertEquals(cloudTombstone, LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, cloudTombstone))
+        assertNull(LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, null))
+        assertEquals(corrupt, prefs.getString(owner, null))
+    }
+
+    @Test
+    fun failedLocalMasteryWritePreservesCloudMasteryForBookmarkSync() {
+        val owner = "failed-mastery-write-owner"
+        val local = """[{"track_id":"GMDSS_GOC","question_id":"G-C1-P10-004","mastered":true,"changed_at_ms":100}]"""
+        assertTrue(prefs.edit().putString(owner, local).commit())
+        val failingPrefs = object : SharedPreferences by prefs {
+            override fun edit() = object : SharedPreferences.Editor by prefs.edit() {
+                override fun putString(key: String?, value: String?) = this
+                override fun commit() = false
+            }
+        }
+        val failingContext = object : ContextWrapper(context) {
+            override fun getApplicationContext() = this
+            override fun getSharedPreferences(name: String?, mode: Int) = failingPrefs
+        }
+
+        assertEquals(cloudTombstone, LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(failingContext, owner, cloudTombstone))
+        assertEquals(local, prefs.getString(owner, null))
+    }
+
+    @Test
+    fun bookmarkSyncOmitsEmptyMasteryAndKeepsTombstones() {
+        val owner = "empty-mastery-owner"
+        assertNull(LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, null))
+        LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, cloudTombstone)
+        val uploaded = JSONArray(LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(context, owner, null))
+        assertEquals(1, uploaded.length())
+        assertFalse(uploaded.getJSONObject(0).getBoolean("mastered"))
+    }
+
+    @Test
+    fun bookmarkSyncPropagatesMasteryCancellation() {
+        val cancelled = CancellationException("test cancellation")
+        val cancelledContext = object : ContextWrapper(context) {
+            override fun getApplicationContext() = this
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = throw cancelled
+        }
+
+        assertSame(cancelled, assertThrows(CancellationException::class.java) {
+            LearningProgressSyncAdapter.mergeMasteryForBookmarkSync(cancelledContext, "cancelled-owner", cloudTombstone)
+        })
     }
 }
