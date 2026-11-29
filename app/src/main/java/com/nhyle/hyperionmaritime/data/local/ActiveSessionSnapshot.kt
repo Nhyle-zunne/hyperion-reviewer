@@ -37,8 +37,8 @@ object ActiveSessionSnapshotManager {
         return File(context.filesDir, "session_$sessionId.json")
     }
 
-    fun saveSnapshot(context: Context, snapshot: ActiveSessionSnapshot) {
-        try {
+    fun saveSnapshot(context: Context, snapshot: ActiveSessionSnapshot): Boolean {
+        return try {
             val file = getSnapshotFile(context, snapshot.sessionId)
             val json = JSONObject().apply {
                 put("sessionId", snapshot.sessionId)
@@ -100,7 +100,8 @@ object ActiveSessionSnapshotManager {
             val trackFileSuffix = if (isMistakes) "${snapshot.track}_MISTAKES" else snapshot.track
             val trackFile = File(context.filesDir, "active_session_$trackFileSuffix.json")
             trackFile.writeText(jsonStr)
-        } catch (_: Exception) {}
+            true
+        } catch (_: Exception) { false }
     }
 
     fun loadSnapshotById(context: Context, sessionId: String): ActiveSessionSnapshot? {

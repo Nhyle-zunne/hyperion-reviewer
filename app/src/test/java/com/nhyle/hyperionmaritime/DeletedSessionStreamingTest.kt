@@ -1,7 +1,10 @@
 package com.nhyle.hyperionmaritime
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
+import com.nhyle.hyperionmaritime.data.local.ActiveSessionSnapshot
+import com.nhyle.hyperionmaritime.data.local.ActiveSessionSnapshotManager
 import com.nhyle.hyperionmaritime.data.local.DeletedSession
 import com.nhyle.hyperionmaritime.data.local.DeletedSessionManager
 import org.json.JSONArray
@@ -95,13 +98,55 @@ class DeletedSessionStreamingTest {
     }
 
     @Test
-    fun expiredEntriesRemainHiddenWithoutDiscardingRecoverableFiles() {
+    fun staleSecondDeleteCannotReplaceTheOnlySavedAnswersWithEmptyMetadata() {
+        val first = DeletedSession("same-id", "DECK_MGT", "Exam", "today", "4/4", "full exam answers", "", "original choice order")
+        assertTrue(DeletedSessionManager.addDeletedSession(context, first))
+
+        val stale = first.copy(examRecordJson = "", snapshotJson = null)
+        assertFalse(DeletedSessionManager.addDeletedSession(context, stale))
+        assertEquals(first, DeletedSessionManager.loadDeletedSession(context, first.sessionId))
+    }
+
+    @Test
+    fun failedArchiveWriteLeavesTheExistingLocalFileUntouched() {
+        val blockedDirectory = File(context.filesDir, "blocked-archive-root-${System.nanoTime()}")
+        blockedDirectory.writeText("This is a file, not a directory")
+        val unwritableContext = object : ContextWrapper(context) {
+            override fun getFilesDir(): File = blockedDirectory
+        }
+        val attempt = DeletedSession("new", "DECK_MGT", "Exam", "today", "3/4", "original answers", "", null)
+
+        assertFalse(DeletedSessionManager.addDeletedSession(unwritableContext, attempt))
+        assertEquals("This is a file, not a directory", blockedDirectory.readText())
+    }
+
+    @Test
+    fun snapshotSaverReportsWriteFailureSoRestoreCanKeepTheBackup() {
+        val snapshot = ActiveSessionSnapshot(
+            sessionId = "nonexistent-folder-${System.nanoTime()}/missing",
+            track = "DECK_MGT",
+            mode = "PRACTICE",
+            competenceOrPart = "C1",
+            questions = emptyList(),
+            selectedAnswers = emptyMap(),
+            firstAttemptStatus = emptyMap(),
+            currentIndex = 0,
+            totalQuestions = 0
+        )
+
+        assertFalse(ActiveSessionSnapshotManager.saveSnapshot(context, snapshot))
+    }
+
+    @Test
+    fun expiredEntriesAreRemovedAfterThirtyDaysWithoutAffectingNewerSessions() {
         val expired = DeletedSession("expired", "DECK_MGT", "Old", "old", "4/4", "exam", "", null,
             deletedTimestamp = System.currentTimeMillis() - 31L * 24 * 60 * 60 * 1000)
         val recent = DeletedSession("recent", "DECK_MGT", "Recent", "today", "4/4", "exam", "", null)
         DeletedSessionManager.saveDeletedSessions(context, listOf(expired, recent))
 
         assertEquals(listOf("recent"), DeletedSessionManager.loadDeletedSessions(context).map { it.sessionId })
-        assertEquals("expired", DeletedSessionManager.loadDeletedSession(context, "expired")?.sessionId)
+        assertNull(DeletedSessionManager.loadDeletedSession(context, "expired"))
+        assertEquals(1, JSONArray(storage.readText()).length())
+        assertEquals(recent, DeletedSessionManager.loadDeletedSession(context, "recent"))
     }
 }

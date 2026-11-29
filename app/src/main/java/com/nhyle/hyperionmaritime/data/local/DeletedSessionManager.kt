@@ -59,6 +59,7 @@ object DeletedSessionManager {
         val file = getStorageFile(context) ?: return emptyList()
         return try {
             val result = mutableListOf<DeletedSession>()
+            val expiredIds = mutableSetOf<String>()
             AtomicFile(file).openRead().use { input ->
                 JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
                     reader.beginArray()
@@ -66,11 +67,17 @@ object DeletedSessionManager {
                         val entry = readEntry(reader, withPayload = false)
                         if (System.currentTimeMillis() - entry.deletedTimestamp <= RETENTION_MS) {
                             result.add(entry)
+                        } else {
+                            expiredIds.add(entry.sessionId)
                         }
                     }
                     reader.endArray()
                 }
             }
+            // Preserve the existing 30-day trash expiry, using an atomic streaming rewrite.
+            // A malformed legacy archive can contain duplicate IDs; never prune a live entry.
+            expiredIds.removeAll(result.map { it.sessionId }.toSet())
+            if (expiredIds.isNotEmpty()) rewrite(context, alsoRemove = expiredIds)
             result
         } catch (_: FileNotFoundException) {
             emptyList()
@@ -90,7 +97,10 @@ object DeletedSessionManager {
                 JsonReader(input.reader(Charsets.UTF_8)).use { reader ->
                     reader.beginArray()
                     for (id in ids) {
-                        if (id == sessionId) return readEntry(reader, withPayload = true)
+                        if (id == sessionId) {
+                            val entry = readEntry(reader, withPayload = true)
+                            return entry.takeIf { System.currentTimeMillis() - it.deletedTimestamp <= RETENTION_MS }
+                        }
                         reader.skipValue()
                     }
                     reader.endArray()
@@ -156,8 +166,10 @@ object DeletedSessionManager {
         writer.endObject()
     }
 
+    /** Accepts fully hydrated entries only; never pass metadata from [loadDeletedSessions]. */
     @Synchronized
-    fun saveDeletedSessions(context: Context?, sessions: List<DeletedSession>) {
+    internal fun saveDeletedSessions(context: Context?, sessions: List<DeletedSession>) {
+        if (sessions.any { it.examRecordJson.isBlank() && it.drillSessionJson.isBlank() && it.snapshotJson.isNullOrBlank() }) return
         try {
             val file = getStorageFile(context) ?: return
             val atomic = AtomicFile(file)
@@ -218,7 +230,12 @@ object DeletedSessionManager {
         return ids
     }
 
-    private fun rewrite(context: Context?, sessionToRemove: String, prepend: DeletedSession? = null): Boolean {
+    private fun rewrite(
+        context: Context?,
+        sessionToRemove: String? = null,
+        prepend: DeletedSession? = null,
+        alsoRemove: Set<String> = emptySet()
+    ): Boolean {
         val file = getStorageFile(context) ?: return false
         val atomic = AtomicFile(file)
         // A malformed existing file must not be replaced by an empty list.
@@ -240,7 +257,7 @@ object DeletedSessionManager {
                 JsonReader(original.reader(Charsets.UTF_8)).use { reader ->
                     reader.beginArray()
                     for (id in ids) {
-                        if (id == sessionToRemove) reader.skipValue() else copyValue(reader, writer)
+                        if (id == sessionToRemove || id in alsoRemove) reader.skipValue() else copyValue(reader, writer)
                     }
                     reader.endArray()
                 }
@@ -258,8 +275,13 @@ object DeletedSessionManager {
     }
 
     @Synchronized
-    fun addDeletedSession(context: Context?, session: DeletedSession): Boolean =
-        rewrite(context, session.sessionId, prepend = session)
+    fun addDeletedSession(context: Context?, session: DeletedSession): Boolean {
+        // A stale second delete must never replace the only complete backup with empty metadata.
+        if (session.examRecordJson.isBlank() && session.drillSessionJson.isBlank() && session.snapshotJson.isNullOrBlank()) {
+            return false
+        }
+        return rewrite(context, session.sessionId, prepend = session)
+    }
 
     @Synchronized
     fun removeDeletedSession(context: Context?, sessionId: String): Boolean =

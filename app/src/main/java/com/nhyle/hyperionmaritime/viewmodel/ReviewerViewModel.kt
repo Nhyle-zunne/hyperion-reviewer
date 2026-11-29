@@ -2241,20 +2241,20 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             val context = getApplication<Application>()
             val saved = DeletedSessionManager.loadDeletedSession(context, deletedSession.sessionId) ?: return@launch
             val examRecord = DeletedSessionManager.deserializeExamRecord(saved.examRecordJson)
+            if (saved.examRecordJson.isNotBlank() && examRecord == null) return@launch
             if (examRecord != null) {
                 repository.insertOrUpdateExamRecord(examRecord)
             }
             val drillSession = DeletedSessionManager.deserializeDrillSession(saved.drillSessionJson)
+            if (saved.drillSessionJson.isNotBlank() && drillSession == null) return@launch
             if (drillSession != null) {
                 repository.saveDrillSession(drillSession)
             }
             if (!saved.snapshotJson.isNullOrBlank()) {
                 val snapshotFile = ActiveSessionSnapshotManager.getSnapshotFile(context, deletedSession.sessionId)
                 snapshotFile.writeText(saved.snapshotJson)
-                val snap = ActiveSessionSnapshotManager.loadSnapshotById(context, deletedSession.sessionId)
-                if (snap != null) {
-                    ActiveSessionSnapshotManager.saveSnapshot(context, snap)
-                }
+                val snap = ActiveSessionSnapshotManager.loadSnapshotById(context, deletedSession.sessionId) ?: return@launch
+                if (!ActiveSessionSnapshotManager.saveSnapshot(context, snap)) return@launch
             }
             DeletedSessionManager.removeDeletedSession(context, deletedSession.sessionId)
             _deletedSessions.value = DeletedSessionManager.loadDeletedSessions(context)
@@ -4966,6 +4966,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             val drillSession = repository.getDrillSessionById(recordId)
             val snapshotFile = ActiveSessionSnapshotManager.getSnapshotFile(context, recordId)
             val snapshotJson = if (snapshotFile.exists()) snapshotFile.readText() else null
+            if (examRecord == null && drillSession == null && snapshotJson == null) return@launch
 
             val label = drillSession?.scopeLabel ?: examRecord?.drillTitle ?: examRecord?.competence ?: recordId
             val date = drillSession?.formattedTimestamp ?: examRecord?.dateFormatted ?: ""
@@ -5013,6 +5014,7 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
                 val drillSession = repository.getDrillSessionById(recordId)
                 val snapshotFile = ActiveSessionSnapshotManager.getSnapshotFile(context, recordId)
                 val snapshotJson = if (snapshotFile.exists()) snapshotFile.readText() else null
+                if (examRecord == null && drillSession == null && snapshotJson == null) return@forEach
 
                 val label = drillSession?.scopeLabel ?: examRecord?.drillTitle ?: examRecord?.competence ?: recordId
                 val date = drillSession?.formattedTimestamp ?: examRecord?.dateFormatted ?: ""
