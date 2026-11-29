@@ -68,6 +68,7 @@ import com.nhyle.hyperionmaritime.ui.components.KeywordQuestionEditor
 import com.nhyle.hyperionmaritime.ui.components.KeywordChoiceText
 import com.nhyle.hyperionmaritime.ui.components.rememberKeywordEditorState
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
+import com.nhyle.hyperionmaritime.ui.components.QuestionExplanationContent
 import com.nhyle.hyperionmaritime.ui.components.QuestionBookmarkButton
 import com.nhyle.hyperionmaritime.ui.components.QuestionSettingsMenu
 import com.nhyle.hyperionmaritime.ui.components.MaritimeTopBar
@@ -432,9 +433,10 @@ fun QuickScanViewerScreen(
                         }
                     }
                 }
-                if (currentQuestion.imageAttachments.any { it.placement == "explanation" }) {
+                if (currentQuestion.explanation.isNotBlank() ||
+                    currentQuestion.imageAttachments.any { it.placement == "explanation" }) {
                     item {
-                        QuestionImageGallery(question = currentQuestion, placement = "explanation")
+                        QuestionExplanationContent(question = currentQuestion)
                     }
                 }
             }

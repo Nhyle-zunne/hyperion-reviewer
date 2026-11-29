@@ -56,6 +56,7 @@ import com.nhyle.hyperionmaritime.data.model.QuizMode
 import com.nhyle.hyperionmaritime.data.model.shuffleOptionsStable
 import com.nhyle.hyperionmaritime.data.repository.MaritimeQuestionBank
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
+import com.nhyle.hyperionmaritime.ui.components.QuestionExplanationContent
 import com.nhyle.hyperionmaritime.ui.components.DifficultyBadge
 import com.nhyle.hyperionmaritime.ui.components.MaritimeTopBar
 import com.nhyle.hyperionmaritime.ui.components.MianButton
@@ -320,7 +321,7 @@ fun FlashcardScreen(
                                             lineHeight = 22.sp
                                         )
                                     }
-                                    QuestionImageGallery(question = currentCard, placement = "explanation")
+                                    QuestionExplanationContent(question = currentCard)
                                 }
                             }
                         }

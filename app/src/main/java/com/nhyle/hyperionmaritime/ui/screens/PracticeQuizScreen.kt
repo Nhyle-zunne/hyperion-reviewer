@@ -80,6 +80,7 @@ import com.nhyle.hyperionmaritime.ui.components.MaritimeDifficultyBadge
 import com.nhyle.hyperionmaritime.ui.components.KeywordQuestionEditor
 import com.nhyle.hyperionmaritime.ui.components.rememberKeywordEditorState
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
+import com.nhyle.hyperionmaritime.ui.components.QuestionExplanationContent
 import com.nhyle.hyperionmaritime.ui.components.PracticeQuestionActions
 import com.nhyle.hyperionmaritime.ui.components.QuestionSettingsMenu
 import com.nhyle.hyperionmaritime.ui.components.OptionCard
@@ -557,7 +558,7 @@ private fun IntensiveDrillScreen(
             }
 
             if (isSubmitted) {
-                QuestionImageGallery(question = currentQuestion, placement = "explanation")
+                QuestionExplanationContent(question = currentQuestion)
             }
 
             // Question Attempt Stats Card
@@ -945,7 +946,7 @@ private fun StandardDrillScreen(
 
             // Question Attempt Stats Card
             if (isAnswerEvaluated) {
-                QuestionImageGallery(question = question, placement = "explanation")
+                QuestionExplanationContent(question = question)
             }
 
             val currentStandardStats by viewModel.currentQuestionStats.collectAsState()

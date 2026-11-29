@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
+import com.nhyle.hyperionmaritime.ui.components.QuestionExplanationContent
 import com.nhyle.hyperionmaritime.ui.components.MaritimeTopBar
 import com.nhyle.hyperionmaritime.ui.components.MianRuleCard
 import com.nhyle.hyperionmaritime.ui.components.MianSectionHeader
@@ -940,9 +941,7 @@ fun SessionReviewScreen(
                 }
             }
 
-            if (q.imageAttachments.any { it.placement == "explanation" }) {
-                QuestionImageGallery(question = q, placement = "explanation")
-            }
+            QuestionExplanationContent(question = q)
 
             Surface(
                 modifier = Modifier

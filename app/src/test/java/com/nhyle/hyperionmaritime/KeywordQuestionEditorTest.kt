@@ -84,6 +84,46 @@ class KeywordQuestionEditorTest {
 
     @Test fun pendingIntensiveAnswerCannotSubmitDuringKeywordEditing() = pendingAnswer(DrillDeliveryMode.INTENSIVE)
 
+    @Test fun standardDrillShowsBankExplanationOnlyAfterAnswer() = explanationAfterAnswer(DrillDeliveryMode.STANDARD)
+
+    @Test fun intensiveDrillShowsBankExplanationOnlyAfterAnswer() = explanationAfterAnswer(DrillDeliveryMode.INTENSIVE)
+
+    private fun explanationAfterAnswer(mode: DrillDeliveryMode) {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        preserveScreenPreferences(app)
+        com.nhyle.hyperionmaritime.data.repository.MaritimeQuestionBank.init(app)
+        LicenseManager.setOicNwProUnlocked(app, true)
+        LicenseManager.init(app)
+        val viewModel = com.nhyle.hyperionmaritime.viewmodel.ReviewerViewModel(app)
+        viewModels.put("explanation-${mode.name}", viewModel)
+        viewModel.setTrack(com.nhyle.hyperionmaritime.data.model.Track.DECK_OIC_NW)
+        viewModel.toggleAutoNextCorrect(false)
+        viewModel.toggleAutoNextWrong(false)
+        val pool = com.nhyle.hyperionmaritime.data.repository.MaritimeQuestionBank.getQuestionsByCompetence(
+            "C1", com.nhyle.hyperionmaritime.data.model.Track.DECK_OIC_NW
+        )
+        val firstExplainedItem = pool.indexOfFirst { it.explanation.isNotBlank() } + 1
+        assertTrue("Fixture must contain a question with an explanation", firstExplainedItem > 0)
+        viewModel.startConfiguredPractice(
+            competenceId = "C1", questionCount = 1, startItem = firstExplainedItem,
+            endItem = firstExplainedItem, deliveryMode = mode,
+            shuffleQuestions = false, shuffleChoices = false, isCrpMode = false
+        )
+        val question = if (mode == DrillDeliveryMode.INTENSIVE) viewModel.intensiveQueue.value.first()
+            else viewModel.activeQuestions.value.first()
+        val explanation = question.explanation.trim()
+        assertTrue("Fixture question needs a real bank explanation", explanation.isNotEmpty())
+
+        compose.setContent {
+            MaterialTheme { com.nhyle.hyperionmaritime.ui.screens.PracticeQuizScreen(viewModel) }
+        }
+        compose.onNodeWithText(explanation).assertDoesNotExist()
+        if (mode == DrillDeliveryMode.INTENSIVE) viewModel.selectIntensiveChoice(0)
+        else viewModel.selectOptionForQuestion(question.id, 0)
+        compose.onNodeWithText("Check Answer").performClick()
+        compose.onNodeWithText(explanation).assertExists()
+    }
+
     private fun pendingAnswer(mode: DrillDeliveryMode) {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         preserveScreenPreferences(app)

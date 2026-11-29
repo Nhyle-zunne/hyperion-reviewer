@@ -1,6 +1,7 @@
 package com.nhyle.hyperionmaritime.ui.screens
 
 import com.nhyle.hyperionmaritime.ui.components.QuestionImageGallery
+import com.nhyle.hyperionmaritime.ui.components.QuestionExplanationContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -207,7 +208,6 @@ fun FreePracticeScreen(
                     containerColor = colors.surface2
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        QuestionImageGallery(question = question, placement = "explanation", freeReviewer = true)
                         Text(
                             text = if (isAnswerCorrect) "CORRECT (+1 PT)" else "INCORRECT (0 PTS)",
                             style = MaterialTheme.typography.labelSmall,
@@ -216,6 +216,8 @@ fun FreePracticeScreen(
                             fontSize = 11.sp,
                             letterSpacing = 1.sp
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        QuestionExplanationContent(question = question, freeReviewer = true)
                     }
                 }
             }
