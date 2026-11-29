@@ -20,6 +20,7 @@ import com.nhyle.hyperionmaritime.data.model.Track
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressReadCache
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressBackgroundPolicy
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressSyncAdapter
+import com.nhyle.hyperionmaritime.data.sync.LearningProgressUpgradePause
 import com.nhyle.hyperionmaritime.data.sync.BookmarkCloudPolicy
 import com.nhyle.hyperionmaritime.data.sync.LearningProgressStorageComparator
 import com.nhyle.hyperionmaritime.data.repository.VerifiedRemoteBankStore
@@ -63,6 +64,9 @@ private data class SupabaseSession(
     val email: String,
     val expiresAtMillis: Long
 )
+
+private class SupabaseHttpException(val status: Int, apiMessage: String) :
+    IOException("Supabase request failed ($status): $apiMessage")
 
 /**
  * The Google Play entitlement table is an optional extension until its backend migration
@@ -120,6 +124,8 @@ object SupabaseAccountManager {
     private const val LEARNING_PROGRESS_LAST_SUCCESS_KEY = "last_successful_sync_at"
     private const val LEARNING_PROGRESS_LAST_NATIVE_HASH_KEY = "last_verified_local_storage_hash"
     private const val LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY = "cloud_progress_ineligible_owner"
+    private const val LEARNING_PROGRESS_UPGRADE_MESSAGE =
+        "Update Hyperion to sync bookmarks and mastered questions. Your study progress stays saved on this device."
 
 
     suspend fun signInWithGoogle(activity: Activity) {
@@ -430,13 +436,15 @@ object SupabaseAccountManager {
             if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
                     prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), saved.userId
                 )) return@withContext
+            val upgradePause = LearningProgressUpgradePause(prefs, BuildConfig.VERSION_CODE)
+            if (upgradePause.isActive()) return@withContext
             val now = System.currentTimeMillis()
             val last = prefs.getLong(LEARNING_PROGRESS_LAST_SUCCESS_KEY, 0L)
             // Skip credential refresh/network only when this owner's *current*
             // local study state is still the exact fingerprint acknowledged by
             // the last successful cloud sync. New edits during the cooldown
             // must be uploaded on the next background attempt.
-            if (prefs.getString("owner_user_id", null) == saved.userId &&
+            if (!upgradePause.isRetryPending() && prefs.getString("owner_user_id", null) == saved.userId &&
                 last > 0L && now >= last &&
                 now - last < LearningProgressBackgroundPolicy.RECENT_SUCCESS_COOLDOWN_MS) {
                 val currentHash = runCatching {
@@ -468,6 +476,9 @@ object SupabaseAccountManager {
         if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
                 prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), session.userId
             )) return@withLock "Study progress stays on this device. Cloud backup requires a paid reviewer license."
+        val upgradePause = LearningProgressUpgradePause(prefs, BuildConfig.VERSION_CODE)
+        if (upgradePause.isActive()) return@withLock LEARNING_PROGRESS_UPGRADE_MESSAGE
+        val retryAfterUpgradeRejection = upgradePause.isRetryPending()
         val now = System.currentTimeMillis()
         val lastSuccess = prefs.getLong(LEARNING_PROGRESS_LAST_SUCCESS_KEY, 0L)
 
@@ -478,7 +489,7 @@ object SupabaseAccountManager {
         val beforeHash = runCatching {
             LearningProgressSyncAdapter.localStorageFingerprint(context, session.userId)
         }.getOrNull()
-        if (enforceBackgroundCooldown &&
+        if (enforceBackgroundCooldown && !retryAfterUpgradeRejection &&
             prefs.getString("owner_user_id", null) == session.userId &&
             beforeHash != null &&
             LearningProgressBackgroundPolicy.canSkipRecentSync(
@@ -490,7 +501,7 @@ object SupabaseAccountManager {
         ) {
             return@withLock "Unchanged study progress was synchronized recently."
         }
-        if (skipUnchangedOneShot && beforeHash != null &&
+        if (skipUnchangedOneShot && !retryAfterUpgradeRejection && beforeHash != null &&
             prefs.getString("owner_user_id", null) == session.userId &&
             LearningProgressBackgroundPolicy.canSkipBackgroundSync(
                 beforeHash,
@@ -502,7 +513,12 @@ object SupabaseAccountManager {
             return@withLock "Unchanged local progress; next hourly or manual sync will check the cloud."
         }
 
-        val result = syncLearningProgressUnlocked(context, session)
+        val result = try {
+            syncLearningProgressUnlocked(context, session)
+        } catch (error: SupabaseHttpException) {
+            if (!upgradePause.recordRejection(error.status)) throw error
+            return@withLock LEARNING_PROGRESS_UPGRADE_MESSAGE
+        }
         if (LearningProgressBackgroundPolicy.isKnownIneligibleOwner(
                 prefs.getString(LEARNING_PROGRESS_INELIGIBLE_OWNER_KEY, null), session.userId
             )) return@withLock result
@@ -512,6 +528,7 @@ object SupabaseAccountManager {
         // Persist the cooldown only after full cloud/Room sync succeeds.
         // Do not cache a fingerprint if local data changed mid-request.
         val editor = prefs.edit().putLong(LEARNING_PROGRESS_LAST_SUCCESS_KEY, System.currentTimeMillis())
+        upgradePause.clearOnSuccess(editor)
         if (beforeHash != null && beforeHash == afterHash) {
             editor.putString(LEARNING_PROGRESS_LAST_NATIVE_HASH_KEY, beforeHash)
         } else {
@@ -1027,7 +1044,7 @@ object SupabaseAccountManager {
                 } catch (_: Exception) {
                     "Request rejected."
                 }
-                throw IOException("Supabase request failed ($status): $apiMessage")
+                throw SupabaseHttpException(status, apiMessage)
             }
             return body
         } finally {

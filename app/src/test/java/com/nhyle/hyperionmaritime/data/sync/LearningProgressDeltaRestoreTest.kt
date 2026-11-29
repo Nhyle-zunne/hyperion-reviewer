@@ -2,8 +2,14 @@ package com.nhyle.hyperionmaritime.data.sync
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.nhyle.hyperionmaritime.data.local.BookmarkEntity
+import com.nhyle.hyperionmaritime.data.local.ExamRecordEntity
 import com.nhyle.hyperionmaritime.data.local.HyperionDatabase
 import com.nhyle.hyperionmaritime.data.local.MistakesVaultManager
+import com.nhyle.hyperionmaritime.data.local.QuestionEntity
+import com.nhyle.hyperionmaritime.data.mastery.MasteryQuestionKey
+import com.nhyle.hyperionmaritime.data.mastery.QuestionMasteryStore
+import com.nhyle.hyperionmaritime.data.model.Track
 import com.nhyle.hyperionmaritime.data.repository.MaritimeQuestionBank
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -74,6 +80,56 @@ class LearningProgressDeltaRestoreTest {
             assertFalse("An empty unchanged vault must not be needlessly recreated", vault.exists())
         } finally {
             if (before != null) vault.writeBytes(before) else vault.delete()
+        }
+    }
+
+    @Test fun upgradeKeepsRoomHistoryAndIncludesPendingEditsInTheNextUpload() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        MaritimeQuestionBank.init(context)
+        val database = HyperionDatabase.getInstance(context)
+        val prefs = context.getSharedPreferences("progress-upgrade-restore-test", Context.MODE_PRIVATE)
+        val owner = "progress-upgrade-owner"
+        val track = Track.DECK_OIC_NW
+        val id = "SYNC_UPGRADE_QUESTION_" + System.nanoTime()
+        val roomHistory = ExamRecordEntity(
+            id = id, timestamp = 1_750_000_000_000L, track = track.name, mode = "PRACTICE",
+            rawScore = 1, maxScore = 1, percentage = 100.0, isPassed = true, totalQuestions = 1,
+            correctCount = 1, detailsSummary = "Saved before upgrade"
+        )
+        val question = QuestionEntity(
+            id = id, track = track.name, competence = "C1", functionId = "F1",
+            questionText = "Which edit should remain pending?", optionsJson = "[\"Bookmark\",\"None\"]"
+        )
+        val mastery = MasteryQuestionKey(track, "D-F1-C1-014")
+        val oldBuild = LearningProgressUpgradePause(prefs, 80)
+        try {
+            database.examRecordDao().insertRecord(roomHistory)
+            database.questionDao().insertAll(listOf(question))
+            val acknowledged = LearningProgressSyncAdapter.localStorageFingerprint(context, owner)
+            assertTrue(oldBuild.recordRejection(426))
+            assertTrue(oldBuild.isActive())
+
+            database.bookmarkDao().insertBookmark(BookmarkEntity(id, 1_800_000_000_000L))
+            QuestionMasteryStore.open(context, owner)
+            assertTrue(QuestionMasteryStore.edit(context, owner, mastery, mastered = true))
+            assertTrue(QuestionMasteryStore.edit(context, owner, mastery, mastered = false))
+
+            val upgraded = LearningProgressUpgradePause(prefs, 81)
+            assertFalse(upgraded.isActive())
+            assertTrue(upgraded.isRetryPending())
+            assertNotEquals(acknowledged, LearningProgressSyncAdapter.localStorageFingerprint(context, owner))
+            val native = LearningProgressSyncAdapter.mergeNativeIntoSnapshot(context, null, owner)
+            val storage = BookmarkCloudPolicy.project(native).getJSONObject("storage")
+            val bookmarks = JSONObject(storage.getString("hyperion-bookmarks"))
+                .getJSONObject("state").getJSONArray("items")
+            assertTrue((0 until bookmarks.length()).any { bookmarks.getJSONObject(it).getString("id") == id })
+            val mark = JSONArray(storage.getString("hyperion-mastered")).getJSONObject(0)
+            assertEquals(mastery.questionId, mark.getString("question_id"))
+            assertFalse(mark.getBoolean("mastered"))
+            assertEquals(roomHistory, database.examRecordDao().getExamRecordById(id))
+        } finally {
+            database.bookmarkDao().removeBookmark(id)
+            database.examRecordDao().deleteSessionById(id)
         }
     }
 
