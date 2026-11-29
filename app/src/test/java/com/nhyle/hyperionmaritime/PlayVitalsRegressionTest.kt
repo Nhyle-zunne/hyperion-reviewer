@@ -21,6 +21,8 @@ class PlayVitalsRegressionTest {
         assertFalse(requiresLoadedQuestionBank(Screen.Home))
         assertFalse(requiresLoadedQuestionBank(Screen.TrackSelection))
         assertTrue(requiresLoadedQuestionBank(Screen.Store))
+        assertTrue(requiresLoadedQuestionBank(Screen.Activation))
+        assertTrue(requiresLoadedQuestionBank(Screen.License))
     }
 
     @Test

@@ -128,6 +128,8 @@ internal fun requiresLoadedQuestionBank(screen: Screen): Boolean = when (screen)
     Screen.Bookmarks,
     Screen.MasteredQuestions,
     Screen.Search,
+    Screen.Activation,
+    Screen.License,
     Screen.Store,
     Screen.FreePractice,
     is Screen.QuickScanCompetenceSelect,

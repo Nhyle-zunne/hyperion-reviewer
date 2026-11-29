@@ -99,7 +99,9 @@ object DeletedSessionManager {
                     for (id in ids) {
                         if (id == sessionId) {
                             val entry = readEntry(reader, withPayload = true)
-                            return entry.takeIf { System.currentTimeMillis() - it.deletedTimestamp <= RETENTION_MS }
+                            if (System.currentTimeMillis() - entry.deletedTimestamp <= RETENTION_MS) return entry
+                            // An older malformed file may also contain a newer entry with this ID.
+                            continue
                         }
                         reader.skipValue()
                     }
@@ -280,6 +282,11 @@ object DeletedSessionManager {
         if (session.examRecordJson.isBlank() && session.drillSessionJson.isBlank() && session.snapshotJson.isNullOrBlank()) {
             return false
         }
+        // Another delete can race between the individual Room and snapshot deletions.
+        // Preserve the FIRST complete archive and refuse any later same-ID replacement.
+        val file = getStorageFile(context) ?: return false
+        val ids = try { readRawIds(AtomicFile(file)) } catch (_: Exception) { return false }
+        if (session.sessionId in ids) return false
         return rewrite(context, session.sessionId, prepend = session)
     }
 

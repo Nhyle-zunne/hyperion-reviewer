@@ -2242,11 +2242,12 @@ class ReviewerViewModel(application: Application) : AndroidViewModel(application
             val saved = DeletedSessionManager.loadDeletedSession(context, deletedSession.sessionId) ?: return@launch
             val examRecord = DeletedSessionManager.deserializeExamRecord(saved.examRecordJson)
             if (saved.examRecordJson.isNotBlank() && examRecord == null) return@launch
+            val drillSession = DeletedSessionManager.deserializeDrillSession(saved.drillSessionJson)
+            if (saved.drillSessionJson.isNotBlank() && drillSession == null) return@launch
+            // Validate both saved record payloads before writing either live Room record.
             if (examRecord != null) {
                 repository.insertOrUpdateExamRecord(examRecord)
             }
-            val drillSession = DeletedSessionManager.deserializeDrillSession(saved.drillSessionJson)
-            if (saved.drillSessionJson.isNotBlank() && drillSession == null) return@launch
             if (drillSession != null) {
                 repository.saveDrillSession(drillSession)
             }

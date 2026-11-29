@@ -105,6 +105,11 @@ class DeletedSessionStreamingTest {
         val stale = first.copy(examRecordJson = "", snapshotJson = null)
         assertFalse(DeletedSessionManager.addDeletedSession(context, stale))
         assertEquals(first, DeletedSessionManager.loadDeletedSession(context, first.sessionId))
+
+        // A concurrent delete may still see a snapshot after Room rows are gone.
+        val snapshotOnly = first.copy(examRecordJson = "", snapshotJson = "partial snapshot")
+        assertFalse(DeletedSessionManager.addDeletedSession(context, snapshotOnly))
+        assertEquals(first, DeletedSessionManager.loadDeletedSession(context, first.sessionId))
     }
 
     @Test
@@ -148,5 +153,16 @@ class DeletedSessionStreamingTest {
         assertNull(DeletedSessionManager.loadDeletedSession(context, "expired"))
         assertEquals(1, JSONArray(storage.readText()).length())
         assertEquals(recent, DeletedSessionManager.loadDeletedSession(context, "recent"))
+    }
+
+    @Test
+    fun oldDuplicateIdDoesNotHideRecoverableNewerEntry() {
+        val old = DeletedSession("shared", "DECK_MGT", "Old", "old", "1/2", "old answers", "", null,
+            deletedTimestamp = System.currentTimeMillis() - 31L * 24 * 60 * 60 * 1000)
+        val recent = old.copy(label = "Current", examRecordJson = "correct answers", deletedTimestamp = System.currentTimeMillis())
+        DeletedSessionManager.saveDeletedSessions(context, listOf(old, recent))
+
+        assertEquals(listOf("shared"), DeletedSessionManager.loadDeletedSessions(context).map { it.sessionId })
+        assertEquals(recent, DeletedSessionManager.loadDeletedSession(context, "shared"))
     }
 }
