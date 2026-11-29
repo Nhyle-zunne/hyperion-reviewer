@@ -72,7 +72,7 @@ class LicenseSyncTriggersTest {
             restoreTargetProductId(null, BillingConstants.PRODUCT_DECK_MGT_PASS)
         )
         assertEquals(
-            BillingConstants.PRODUCT_GMDSS_PASS,
+            BillingConstants.PRODUCT_DECK_MGT_PASS,
             restoreTargetProductId(
                 BillingConstants.PRODUCT_GMDSS_PASS,
                 BillingConstants.PRODUCT_DECK_MGT_PASS

@@ -842,7 +842,7 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
     private val lastRequestedCycles = java.util.concurrent.ConcurrentHashMap<String, BillingCycle>()
     @Volatile private var checkoutFlowProductId: String? = null
     private val playSubscriptionRefreshMutex = Mutex()
-    private val alreadyOwnedRecoveryMutex = Mutex()
+    private val alreadyOwnedRecoveries = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private var reconnectDelayMs = 1000L
 
@@ -1115,7 +1115,10 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                     // Return success only if processPurchases actually applied this snapshot.
                     // Connectivity can disappear between the query and the cache update.
                     if (processPurchases(result.purchasesList)) {
-                        getOwnedPurchasesForAccountLinking().map { it.productId }.toSet()
+                        result.purchasesList
+                            .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                            .flatMap { it.products }
+                            .toSet()
                     } else null
                 } else {
                     Log.w(TAG, "queryPurchasesAsync response not OK: ${result.billingResult.debugMessage}")
@@ -1242,7 +1245,8 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
     private suspend fun recoverAlreadyOwnedPlaySubscription(productId: String?) {
         // Google Play may report the same response both from launchBillingFlow
         // and from onPurchasesUpdated. One in-flight recovery is enough.
-        if (!alreadyOwnedRecoveryMutex.tryLock()) return
+        val recoveryKey = productId ?: ""
+        if (!alreadyOwnedRecoveries.add(recoveryKey)) return
         try {
             productId?.let { clearPendingBillingCycle(it) }
             Log.i(TAG, "Item already owned. Re-querying purchases to restore entitlement.")
@@ -1260,7 +1264,7 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                 }
             }
         } finally {
-            alreadyOwnedRecoveryMutex.unlock()
+            alreadyOwnedRecoveries.remove(recoveryKey)
         }
     }
 
