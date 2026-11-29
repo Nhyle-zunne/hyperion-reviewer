@@ -1,5 +1,7 @@
 package com.nhyle.hyperionmaritime.data.billing
 
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,5 +19,44 @@ class LicenseSyncTriggersTest {
         assertTrue(shouldSyncLinkedAccountAfterPlayRefresh(true, before, before))
         assertTrue(shouldSyncLinkedAccountAfterPlayRefresh(false, before, after))
         assertTrue(shouldSyncLinkedAccountAfterPlayRefresh(false, after, before))
+    }
+
+    @Test fun alreadyOwnedSubscriptionCanAppearOnASecondPlayQuery() = runTest {
+        var queries = 0
+        val restored = retryOwnedPlaySubscription(
+            productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
+            maxAttempts = 3,
+            query = { queries++; true },
+            ownedProducts = {
+                if (queries >= 2) setOf(BillingConstants.PRODUCT_DECK_MGT_PASS) else emptySet()
+            }
+        )
+
+        assertTrue(restored)
+        assertEquals(2, queries)
+    }
+
+    @Test fun failedPlayQueriesMustNotRestoreFromAStaleCachedToken() = runTest {
+        var queries = 0
+        val restored = retryOwnedPlaySubscription(
+            productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
+            maxAttempts = 3,
+            query = { queries++; false },
+            ownedProducts = { setOf(BillingConstants.PRODUCT_DECK_MGT_PASS) }
+        )
+
+        assertFalse(restored)
+        assertEquals(3, queries)
+    }
+
+    @Test fun anOwnedDifferentTrackCannotRestoreDeckManagement() = runTest {
+        val restored = retryOwnedPlaySubscription(
+            productId = BillingConstants.PRODUCT_DECK_MGT_PASS,
+            maxAttempts = 1,
+            query = { true },
+            ownedProducts = { setOf(BillingConstants.PRODUCT_OIC_NW_PASS) }
+        )
+
+        assertFalse(restored)
     }
 }

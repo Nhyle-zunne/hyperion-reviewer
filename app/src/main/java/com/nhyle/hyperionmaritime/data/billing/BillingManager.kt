@@ -1115,6 +1115,23 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
         }
     }
 
+    /** Restores an existing Play subscription; never grants access from a stale cached token. */
+    suspend fun restoreOwnedPlaySubscription(productId: String, retry: Boolean = false): Boolean {
+        if (!billingClient.isReady) startConnection()
+        val connected = withTimeoutOrNull(15_000L) {
+            _entitlements.first { it.billingConnected }
+        } != null
+        if (!connected) return false
+        val restored = retryOwnedPlaySubscription(
+            productId = productId,
+            maxAttempts = if (retry) 3 else 1,
+            query = { queryPurchasesAsync() },
+            ownedProducts = { getOwnedPurchasesForAccountLinking().map { it.productId }.toSet() }
+        )
+        if (restored) syncAccountAfterPlayPurchaseChanged()
+        return restored
+    }
+
     fun queryPurchasesOnResume() {
         scope.launch {
             // Keep Google Play's purchase-owner refresh for renewals, expiry,
@@ -1187,8 +1204,16 @@ class BillingManager private constructor(context: Context) : PurchasesUpdatedLis
                     productId?.let { clearPendingBillingCycle(it) }
                     Log.i(TAG, "Item already owned. Re-querying purchases to restore entitlement.")
                     _entitlements.update { it.copy(pendingPurchaseProductId = null, errorMessage = null) }
-                    queryPurchasesAsync()
-                    syncAccountAfterPlayPurchaseChanged()
+                    val restored = if (productId != null) {
+                        restoreOwnedPlaySubscription(productId, retry = true)
+                    } else {
+                        queryPurchasesAsync().also { if (it) syncAccountAfterPlayPurchaseChanged() }
+                    }
+                    if (!restored) {
+                        _entitlements.update {
+                            it.copy(errorMessage = "Google Play reports an existing subscription, but Hyperion could not restore it. Check the purchasing Google Play account, then tap Restore Purchases in Bond Store.")
+                        }
+                    }
                 }
                 else -> {
                     val productId = _entitlements.value.pendingPurchaseProductId

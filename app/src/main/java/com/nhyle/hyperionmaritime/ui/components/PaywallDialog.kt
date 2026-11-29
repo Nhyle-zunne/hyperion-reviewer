@@ -77,6 +77,7 @@ fun PaywallDialog(
     val billingManager = viewModel.billingManager
     val selectedTrack by viewModel.selectedTrack.collectAsStateWithLifecycle()
     val playEntitlements by billingManager.entitlements.collectAsStateWithLifecycle()
+    val accountState by SupabaseAccountManager.state.collectAsStateWithLifecycle()
     val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
 
     // triggerPaywall(track) records the exact track. The selected track is only a
@@ -84,7 +85,7 @@ fun PaywallDialog(
     val effectiveTrack = targetTrack ?: selectedTrack
     val productId = paywallProductIdForTrack(effectiveTrack)
     val storeColors = rememberStoreColors(isDark = isDarkMode)
-    val isEntitled = remember(playEntitlements, effectiveTrack) {
+    val isEntitled = remember(playEntitlements, accountState, effectiveTrack) {
         viewModel.isTrackUnlocked(effectiveTrack)
     }
     val activeBadgeText = "ACTIVE & UNLOCKED"
@@ -104,6 +105,14 @@ fun PaywallDialog(
     // Preload when the paywall opens; do not delay selection with a network request.
     androidx.compose.runtime.LaunchedEffect(effectiveTrack) {
         lifetimeCheckoutReady = SupabaseAccountManager.isLifetimeCheckoutAvailable(context)
+    }
+
+    // A returning subscriber may reach the paywall before Play Billing restores
+    // ownership. Reuse the verified restore/link path without starting checkout.
+    androidx.compose.runtime.LaunchedEffect(effectiveTrack) {
+        if (!viewModel.isTrackUnlocked(effectiveTrack)) {
+            billingManager.restoreOwnedPlaySubscription(productId)
+        }
     }
 
     val launchLifetimePurchase: (String) -> Unit = { product ->
