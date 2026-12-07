@@ -1,0 +1,465 @@
+{
+  "schemaVersion": 1,
+  "stage": "verified-answer-key-corrections",
+  "preparedOn": "2026-12-07",
+  "title": "Verified answer-key and explanation corrections across Hyperion tracks",
+  "source": {
+    "repository": "Nhyle-zunne/hyperion-reviewer",
+    "baseMainCommit": "cb5fb308809b25d41e46d0c131cc873d4366ab17",
+    "previousBankRevision": "373ff8ac20b01c2532b6f83ee2333c5eadd615cf",
+    "files": [
+      {
+        "path": "deck/oic_nw_c5.csv.enc",
+        "bytes": 181424,
+        "sha256": "521c1837c0892109c41630af9e090e222ce2a2aeec873e33c4c2b6bd8bc5fa60"
+      },
+      {
+        "path": "deck/oic_nw_c13.csv.enc",
+        "bytes": 357126,
+        "sha256": "4cbdc352a9758a2272ef41d977b71768930509aa30c0b91ff5b106ffff71e662"
+      },
+      {
+        "path": "deck_mgt/dm_c8.csv.enc",
+        "bytes": 142175,
+        "sha256": "a13e145be9acb827144b5ff2a6ec71c0ce3ab6fb5f6358556a6db77d24befd35"
+      },
+      {
+        "path": "deck_mgt/dm_c14.csv.enc",
+        "bytes": 142868,
+        "sha256": "ece67f009a5a529e27a4fc6e0c696817cf4a252f013ca52866820cda725afc97"
+      },
+      {
+        "path": "deck_mgt/dm_c16.csv.enc",
+        "bytes": 253150,
+        "sha256": "b1d4932f88cbb8a3efe51e5b3f966ec04bdac2cdc35aae262cbc8e4872caeb17"
+      },
+      {
+        "path": "deck_mgt/dm_c17.csv.enc",
+        "bytes": 95569,
+        "sha256": "95810bbaf4f2fd0e7660931a51a0c90444f5e27f87e90343343944f14344e2a4"
+      },
+      {
+        "path": "engine_ew/ew_c3.csv.enc",
+        "bytes": 128181,
+        "sha256": "7fba911820ee485882dc60842c80415735e361d4af86c8e96541720c26f4bfad"
+      },
+      {
+        "path": "engine_ew/ew_c4.csv.enc",
+        "bytes": 456251,
+        "sha256": "1f3a5dd99e77b34e0ee2cb7e7a047b8c03ab167ed0738549d84726e4f23a2079"
+      },
+      {
+        "path": "engine_mgt/em_c10.csv.enc",
+        "bytes": 167448,
+        "sha256": "57838b2d540a4b20a0342a6a857609fdc049b2b07859e7eba9c33fb8b0547e57"
+      }
+    ]
+  },
+  "policy": "Only the Correct Answer and Explanation CSV cells were changed in the listed question rows. Question numbers, stems, choices, row order, counts, status flags and media references were preserved.",
+  "items": [
+    {
+      "sourceQuestionId": "DECK-OIC-NW-C5-0167",
+      "bankPath": "deck/oic_nw_c5.csv.enc",
+      "questionNumber": 167,
+      "previousAnswer": "D",
+      "correctAnswer": "B",
+      "explanation": "Neither statement is correct. An EPIRB is checked using its built-in self-test and the manufacturer's approved procedure; a live distress alert must never be sent as a test. IMO guidance for annual EPIRB testing says electrical tests should use self-test mode where possible. RCC transmissions and satellite transmissions are not routine onboard EPIRB test methods.",
+      "references": [
+        {
+          "title": "IMO MSC.1/Circ.1040/Rev.2 — Guidelines on annual testing of EPIRBs",
+          "url": "https://wwwcdn.imo.org/localresources/en/OurWork/Safety/Documents/Documents%20relevant%20to%20GMDSS/MSC.1-Circ.1040-Rev.2.pdf",
+          "locator": "Annex, paragraphs 1–3"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-OIC-NW-C13-0316",
+      "bankPath": "deck/oic_nw_c13.csv.enc",
+      "questionNumber": 316,
+      "previousAnswer": "D",
+      "correctAnswer": "A",
+      "explanation": "Surge is the vessel's fore-and-aft translational movement along its longitudinal axis. Pitch is a rotational movement about the transverse axis, while sway is translation sideways.",
+      "references": [
+        {
+          "title": "USACE Engineer Manual EM 1110-2-1613 — Ship motion definition",
+          "url": "https://www.publications.usace.army.mil/Portals/76/Publications/EngineerManuals/EM_1110-2-1613.pdf",
+          "locator": "Figure 6-6"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C8-0008",
+      "bankPath": "deck_mgt/dm_c8.csv.enc",
+      "questionNumber": 8,
+      "previousAnswer": "A",
+      "correctAnswer": "D",
+      "explanation": "A tropical cyclone is classified as a hurricane when its maximum sustained surface winds reach 74 mph, approximately 64 knots. The 64–77-knot option is therefore the correct threshold range offered.",
+      "references": [
+        {
+          "title": "NOAA — What is a hurricane?",
+          "url": "https://oceanservice.noaa.gov/facts/hurricane.html",
+          "locator": "74 mph hurricane threshold"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C8-0259",
+      "bankPath": "deck_mgt/dm_c8.csv.enc",
+      "questionNumber": 259,
+      "previousAnswer": "A",
+      "correctAnswer": "C",
+      "explanation": "Slack water is the period when the tidal-current speed is zero or nearly zero, especially as a reversing current changes direction. It refers to horizontal tidal flow; the vertical rise or fall of the tide does not have to stop.",
+      "references": [
+        {
+          "title": "NOAA Tides & Currents Glossary — Slack water",
+          "url": "https://tidesandcurrents.noaa.gov/glossary",
+          "locator": "Slack water definition"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C14-0215",
+      "bankPath": "deck_mgt/dm_c14.csv.enc",
+      "questionNumber": 215,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "Under 46 CFR Part 105, a Grade D combustible liquid has a flashpoint above 80°F and below 150°F. A flashpoint of 149°F falls within that range, so Grade D is correct.",
+      "references": [
+        {
+          "title": "46 CFR Part 105 — Grade D combustible liquid",
+          "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title46-vol4/xhtml/CFR-2025-title46-vol4-part105.html",
+          "locator": "Grade D definition"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C16-0170",
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "questionNumber": 170,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "SOLAS Chapter XII applies to bulk carriers at least 150 m long, of single-side-skin construction, built on or after 1 July 1999 and designed for solid bulk cargoes with a density of 1,000 kg/m³ or more. This 155 m vessel was built in 2000 and carries cargo at 1,010 kg/m³, so it must have sufficient strength to withstand flooding of any one cargo hold.",
+      "references": [
+        {
+          "title": "IMO — Bulk Carrier Safety, SOLAS Chapter XII",
+          "url": "https://www.imo.org/en/ourwork/safety/pages/bulkcarriers.aspx",
+          "locator": "New single-side-skin bulk carrier requirements"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C16-0278",
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "questionNumber": 278,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "Under COLREG Rule 34(c), a vessel intending to overtake another vessel on her port side in a narrow channel or fairway sounds two prolonged blasts followed by two short blasts.",
+      "references": [
+        {
+          "title": "Australian Maritime Safety Authority — COLREG Rule 34(c)",
+          "url": "https://www.amsa.gov.au/safety-navigation/navigating-coastal-waters/close-proximity-manoeuvres-and-overtaking-situations",
+          "locator": "Rule 34(c) port-side overtaking signal"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C16-0313",
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "questionNumber": 313,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "The STCW Convention defines the Administration as the Government of the Party whose flag the ship is entitled to fly. It is the flag State's government, not the port State.",
+      "references": [
+        {
+          "title": "IMO/USCG STCW Convention discussion — Article II",
+          "url": "https://www.dco.uscg.mil/Portals/9/DCO%20Documents/5p/5ps/International%20Maritime%20Organization/HTW/stw41-report.pdf",
+          "locator": "Page 38"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C16-0390",
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "questionNumber": 390,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "The International Load Line Convention requires an annual survey within three months before or after each anniversary date of the certificate. It checks that no alterations have affected the load-line calculations and that the relevant fittings, appliances and freeboard marks remain effective.",
+      "references": [
+        {
+          "title": "International Convention on Load Lines — Article 14",
+          "url": "https://www.imorules.com/GUID-286EA454-95F1-47DC-8B29-C0FA58E38712.html",
+          "locator": "Article 14(1)(c)"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "DECK-MGT-C17-0192",
+      "bankPath": "deck_mgt/dm_c17.csv.enc",
+      "questionNumber": 192,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "A self-contained breathing apparatus (SCBA) is the appropriate breathing apparatus for trained personnel entering or rescuing someone from an atmosphere that is unsafe or suspected to be oxygen-deficient or toxic. An EEBD is designed for escape only and must not be used for entry or rescue.",
+      "references": [
+        {
+          "title": "UK MCA MGN 659 — Entry into Enclosed Spaces",
+          "url": "https://www.imorules.com/ocean/mgn-659.html",
+          "locator": "Sections 8.6 and 15.12"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-OIC-EW-C3-0036",
+      "bankPath": "engine_ew/ew_c3.csv.enc",
+      "questionNumber": 36,
+      "previousAnswer": "A",
+      "correctAnswer": "C",
+      "explanation": "Dual watch monitors Channel 16 and another selected VHF channel in alternation. It provides a listening watch on both channels, not simultaneous two-way radio contact with multiple stations.",
+      "references": [
+        {
+          "title": "Furuno FM-8800 VHF/DSC Operating Manual — Dual watch",
+          "url": "https://www.marinsat.com/tr/dosya/furuno-fm-8800-vhf-dsc-operations-manual",
+          "locator": "Section 1.2.9"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-OIC-EW-C4-0524",
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "questionNumber": 524,
+      "previousAnswer": "A",
+      "correctAnswer": "C",
+      "explanation": "Brake horsepower is the actual power available at the engine crankshaft for doing work. Indicated horsepower is developed in the cylinders, while friction horsepower represents the power lost to mechanical friction and auxiliaries.",
+      "references": [
+        {
+          "title": "EPRI Diesel Engine Analysis Guide — Indicated and brake power",
+          "url": "https://restservice.epri.com/publicdownload/TR-107135/0/Product",
+          "locator": "Indicated/brake/friction power"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-OIC-EW-C4-0526",
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "questionNumber": 526,
+      "previousAnswer": "A",
+      "correctAnswer": "D",
+      "explanation": "Brake horsepower is the actual power delivered at the crankshaft. Indicated horsepower is the power developed in the cylinders, and friction horsepower accounts for the difference between indicated and brake power.",
+      "references": [
+        {
+          "title": "EPRI Diesel Engine Analysis Guide — Indicated and brake power",
+          "url": "https://restservice.epri.com/publicdownload/TR-107135/0/Product",
+          "locator": "Indicated/brake/friction power"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-OIC-EW-C4-0534",
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "questionNumber": 534,
+      "previousAnswer": "A",
+      "correctAnswer": "C",
+      "explanation": "Countersinking forms a conical recess at the mouth of a hole, commonly to seat a countersunk fastener. Counterboring makes a cylindrical recess, while boring enlarges an existing bore.",
+      "references": [
+        {
+          "title": "Engineering machining terminology — countersinking and counterboring",
+          "url": "https://www.efunda.com/processes/machining/drilling.cfm",
+          "locator": "Drilling-operation definitions"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-OIC-EW-C4-0877",
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "questionNumber": 877,
+      "previousAnswer": "A",
+      "correctAnswer": "D",
+      "explanation": "The low-low water level is the boiler safety-trip condition that automatically shuts down the boiler by closing the master and burner fuel-oil valves. A low-water alarm is a warning stage and is not the same as the low-low safety trip.",
+      "references": [
+        {
+          "title": "46 CFR § 62.35-20 — Oil-fired main boilers",
+          "url": "https://www.govinfo.gov/content/pkg/CFR-2025-title46-vol2/pdf/CFR-2025-title46-vol2-sec62-35-20.pdf",
+          "locator": "Boiler safety trip"
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "ENGINE-MGT-C10-0031",
+      "bankPath": "engine_mgt/em_c10.csv.enc",
+      "questionNumber": 31,
+      "previousAnswer": "A",
+      "correctAnswer": "B",
+      "explanation": "Multiplying a load's weight by its transverse distance from the ship's centreline gives the transverse moment (heeling moment). The righting moment is calculated from the ship's displacement multiplied by the righting arm GZ.",
+      "references": [
+        {
+          "title": "Naval architecture stability reference — transverse moments and righting moment",
+          "url": "https://www.imorules.com/",
+          "locator": "Transverse weight moment and righting moment"
+        }
+      ]
+    }
+  ],
+  "unresolvedConflicts": [
+    {
+      "track": "Deck OIC-NW",
+      "competency": "C2",
+      "question": 490,
+      "issue": "No option states the COLREG Rule 3(i) definition of underway; the keyed 'at anchor' option is wrong.",
+      "action": "Add the definition: neither at anchor, made fast to shore, nor aground."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competency": "C5",
+      "question": 173,
+      "issue": "VHF DSC Channel 70 is not among the choices.",
+      "action": "Add Channel 70."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competency": "C5",
+      "question": 176,
+      "issue": "Meaning of UNDESIGNATED DISTRESS is absent from the choices.",
+      "action": "Add 'nature/type of distress has not been designated'."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competency": "C10",
+      "question": 47,
+      "issue": "All choices concern deck cargo support/securing; none addresses coal-gas monitoring/control.",
+      "action": "Replace a choice with an IMSBC Coal safety measure."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competency": "C11",
+      "question": 138,
+      "issue": "Correct MARPOL flange outside diameter 215 mm is absent; 183 mm is bolt-circle diameter.",
+      "action": "Add 215 mm."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C8",
+      "question": 310,
+      "issue": "All four named currents are surface-current features.",
+      "action": "Replace an option with a deep-ocean current."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C9",
+      "question": 132,
+      "issue": "ENC sounding datum is dataset/area metadata dependent; Chart Datum is generic and LAT is one possible datum.",
+      "action": "Specify the ENC/area datum."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C12",
+      "question": 213,
+      "issue": "Correct formula GM = KM − KG is absent; option A reverses subtraction.",
+      "action": "Add 'subtract KG from KM'."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C12",
+      "question": 532,
+      "issue": "Option A repeats the stem.",
+      "action": "Restore complete source question and valid alternatives."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C13",
+      "question": 137,
+      "issue": "Stem is truncated and option A repeats it.",
+      "action": "Restore the complete question and choices."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C14",
+      "question": 80,
+      "issue": "Choices do not describe the standard Class 8 corrosive label.",
+      "action": "Add the correct black/white hand-and-metal pictogram description."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C16",
+      "question": 137,
+      "issue": "MARPOL Annex V Special Area food-waste condition (comminuted, en route, ≥12 nm) is absent.",
+      "action": "Add the full condition."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C16",
+      "question": 203,
+      "issue": "Option A repeats stem; insurance rules need vessel/trade/jurisdiction context.",
+      "action": "Restore complete stem and specify applicable regime."
+    },
+    {
+      "track": "Deck Management",
+      "competency": "C16",
+      "question": 307,
+      "issue": "Stem/options are truncated or duplicated.",
+      "action": "Restore complete question and options."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competency": "C4",
+      "question": 2,
+      "issue": "Stem contains only '5 mm of Hg' with no defined pump or variable.",
+      "action": "Restore complete source question."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competency": "C4",
+      "question": 630,
+      "issue": "B describes the immediate cold-start mechanism, but low fuel quality (A) can also contribute.",
+      "action": "Replace A or revise stem to ask for the immediate mechanism during cold start."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competency": "C4",
+      "question": 805,
+      "issue": "Statement II wording about suction valve plates held on seats conflicts with normal unloading action; no current combination is clean.",
+      "action": "Correct statement II and review answer combinations."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competency": "C4",
+      "question": 895,
+      "issue": "Both continuous-drip manual and proportional automatic sampling can be accepted. 'Most reliable/accurate/cost-effective' does not define which is intended.",
+      "action": "Specify manual shipboard method or rewrite stem to yield one valid method."
+    },
+    {
+      "track": "Engine Management",
+      "competency": "C5",
+      "question": 254,
+      "issue": "D is supported, but option A repeats the stem.",
+      "action": "Replace option A with a valid distractor; retain D."
+    },
+    {
+      "track": "GMDSS GOC",
+      "competency": "C1 Part 4",
+      "question": 69,
+      "issue": "Correct VHF propagation answer (primarily line-of-sight) is absent.",
+      "action": "Add line-of-sight option."
+    },
+    {
+      "track": "GMDSS GOC",
+      "competency": "C1 Part 4",
+      "question": 114,
+      "issue": "Stem says nonfunctional while on-scene communications is a GMDSS functional requirement; choices overlap.",
+      "action": "Restore and rewrite stem and options."
+    }
+  ],
+  "verification": {
+    "questionsUpdated": 16,
+    "encryptedBanksUpdated": 9,
+    "changedColumns": [
+      "Correct Answer",
+      "Explanation"
+    ],
+    "rowCountsPreserved": true,
+    "questionNumbersAndOrderPreserved": true,
+    "stemsAndChoicesPreserved": true,
+    "statusAndMediaFieldsPreserved": true,
+    "aesGcmAuthenticationBeforeEdits": true,
+    "aesGcmRoundTripAfterEdits": true,
+    "newNonceUniquePerFile": true
+  }
+}
