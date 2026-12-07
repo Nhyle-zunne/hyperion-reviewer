@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "revision": "373ff8ac20b01c2532b6f83ee2333c5eadd615cf",
-  "manifestSha256": "0f673b3d6282e55c801427bfa8519d34ec5415b902675b41572b2f3731382cf9",
-  "publishedAt": "2026-12-07T07:55:21.151Z",
-  "publicationId": "a7f2d7ca-d923-4e8e-95ca-8e783293d88e",
-  "inputDigest": "d5459aad7030ebe93d64dc3b20b90d04412ace08a837e56b2451a896513cb240",
-  "previousRevision": "ef51f5101098ebe08fd066e9ffc4e6d4b2cf5b50"
+  "revision": "c238fac7adead045ed96872cb23aa9e216543889",
+  "manifestSha256": "934a2df2bf90c97ccb07865f8f993421c9a5f87748051c2d90e984ab8abf959f",
+  "publishedAt": "2026-12-07T10:49:20.137Z",
+  "publicationId": "9706726d-08fe-407e-9db6-ac990a573ff5",
+  "inputDigest": "8aa433a0d464fad44e0dbf7245ce4cf03a074d2bb0b30de5b07f56e142f2669d",
+  "previousRevision": "373ff8ac20b01c2532b6f83ee2333c5eadd615cf"
 }
