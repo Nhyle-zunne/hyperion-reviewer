@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "stage": "explanation-only-clarifications",
+  "preparedOn": "2026-12-07",
+  "title": "Clarify unresolved question explanations without changing questions or answer keys",
+  "source": {
+    "repository": "Nhyle-zunne/hyperion-reviewer",
+    "baseMainCommit": "e7e3b1aac1c61ed0de33346dde2e94dcfa769a4b",
+    "previousBankRevision": "c238fac7adead045ed96872cb23aa9e216543889"
+  },
+  "policy": "Only Explanation cells were changed. Question stems, choices, answer keys, question numbers/order, status flags, media references and all other CSV cells were preserved. Where the source item is incomplete or the stored key conflicts with an authoritative rule, the explanation says so; the key remains unchanged at the user's direction.",
+  "updatedQuestionCount": 21,
+  "items": [
+    {
+      "track": "Deck OIC-NW",
+      "competence": "C2",
+      "questionNumber": 490,
+      "bankPath": "deck/oic_nw_c2.csv.enc",
+      "explanation": "COLREG Rule 3(i): underway means not at anchor, not made fast to shore, and not aground. None of the listed choices states the full definition; the stored key is unchanged."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competence": "C5",
+      "questionNumber": 173,
+      "bankPath": "deck/oic_nw_c5.csv.enc",
+      "explanation": "VHF DSC uses Channel 70 (156.525 MHz). Channel 70 is absent from the choices; the stored key is unchanged."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competence": "C5",
+      "questionNumber": 176,
+      "bankPath": "deck/oic_nw_c5.csv.enc",
+      "explanation": "UNDESIGNATED DISTRESS means the nature or type of distress is unspecified, not that the vessel's position is unknown. The stored key is unchanged."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competence": "C10",
+      "questionNumber": 47,
+      "bankPath": "deck/oic_nw_c10.csv.enc",
+      "explanation": "Coal can emit methane, carbon monoxide and deplete oxygen. Monitor the atmosphere above cargo as required by the IMSBC coal schedule; ventilation precautions differ for methane risk and self-heating coal. The choices do not address coal-gas precautions."
+    },
+    {
+      "track": "Deck OIC-NW",
+      "competence": "C11",
+      "questionNumber": 138,
+      "bankPath": "deck/oic_nw_c11.csv.enc",
+      "explanation": "The MARPOL standard discharge flange outside diameter is 215 mm; 183 mm is its bolt-circle diameter. No listed choice gives the outside diameter."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C8",
+      "questionNumber": 310,
+      "bankPath": "deck_mgt/dm_c8.csv.enc",
+      "explanation": "All four named currents are surface-current systems; none is a deep-ocean or bottom current. No unique answer is available."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C9",
+      "questionNumber": 132,
+      "bankPath": "deck_mgt/dm_c9.csv.enc",
+      "explanation": "ECDIS has no single universal vertical datum. Soundings use the datum encoded in the particular ENC cell and described in its metadata."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C12",
+      "questionNumber": 213,
+      "bankPath": "deck_mgt/dm_c12.csv.enc",
+      "explanation": "Initial metacentric height is GM = KM − KG. Option A does not state this formula; the stored key is unchanged."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C12",
+      "questionNumber": 532,
+      "bankPath": "deck_mgt/dm_c12.csv.enc",
+      "explanation": "Option A duplicates the stem. The incomplete source wording does not establish which remaining reason was intended; verify against the original source before relying on the item."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C13",
+      "questionNumber": 137,
+      "bankPath": "deck_mgt/dm_c13.csv.enc",
+      "explanation": "The stem is a fragment and duplicates option A. A controlled weak bilge-keel attachment may let the keel detach without tearing extensive shell damage, but the missing stem prevents confirming the intended context."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C14",
+      "questionNumber": 80,
+      "bankPath": "deck_mgt/dm_c14.csv.enc",
+      "explanation": "The standard Class 8 label is black and white and depicts liquid corroding a hand and metal; it is not a plain yellow label or skull-and-crossbones."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C16",
+      "questionNumber": 137,
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "explanation": "Within a MARPOL Annex V Special Area, food waste may be discharged only en route, at least 12 nm from nearest land or ice shelf, comminuted/ground to pass a 25 mm screen, and uncontaminated by other garbage."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C16",
+      "questionNumber": 203,
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "explanation": "There is no blanket requirement for every vessel to carry H&M or P&I insurance. Statutory financial security depends on applicable convention, vessel type, tonnage, trade and flag; option A repeats the stem."
+    },
+    {
+      "track": "Deck Management",
+      "competence": "C16",
+      "questionNumber": 307,
+      "bankPath": "deck_mgt/dm_c16.csv.enc",
+      "explanation": "Under the 1992 CLC, the owner loses the right to limit only for personal intentional or reckless conduct with knowledge that pollution damage would probably result. The stem/options are truncated or repeated."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competence": "C4",
+      "questionNumber": 2,
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "explanation": "The fragment “5 mm of Hg” lacks the pump type, measurement location and operating condition. The stored key cannot be verified from this fragment."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competence": "C4",
+      "questionNumber": 630,
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "explanation": "White smoke at starting commonly results from incomplete combustion due to low cylinder/charge temperature or inadequate starting conditions; poor fuel quality can contribute."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competence": "C4",
+      "questionNumber": 805,
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "explanation": "A suction-valve depressor holds the suction valve open, off its seat, not on its seat as statement II says. The printed statements/options do not provide a clean technically consistent combination."
+    },
+    {
+      "track": "Engine OIC-EW",
+      "competence": "C4",
+      "questionNumber": 895,
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "explanation": "Representative bunker samples are collected continuously throughout delivery. Accepted methods include manual continuous-drip and approved automatic time- or flow-proportional sampling; the subjective wording can admit more than one method."
+    },
+    {
+      "track": "Engine Management",
+      "competence": "C5",
+      "questionNumber": 254,
+      "bankPath": "engine_mgt/em_c5.csv.enc",
+      "explanation": "The ahead/astern function generator processes throttle demand for the selected direction and produces the control signal for requested shaft speed. Option A repeats the stem."
+    },
+    {
+      "track": "GMDSS GOC",
+      "competence": "C1 Part 4",
+      "questionNumber": 69,
+      "bankPath": "gmdss/c1_part4.csv.enc",
+      "explanation": "VHF normally propagates by direct/space-wave line of sight; antenna height, radio horizon and obstructions govern practical range. That propagation mode is absent from the choices."
+    },
+    {
+      "track": "GMDSS GOC",
+      "competence": "C1 Part 4",
+      "questionNumber": 114,
+      "bankPath": "gmdss/c1_part4.csv.enc",
+      "explanation": "On-scene communications are an explicit GMDSS functional requirement under SOLAS Chapter IV Regulation 4. The stem calls it non-functional while the keyed option describes a functional requirement."
+    }
+  ],
+  "physicalAssetMapping": {
+    "logicalPath": "gmdss/c1_part4.csv.enc",
+    "physicalAndroidPath": "app/src/main/assets/questions/pro/c1_part4.csv.enc"
+  }
+}
