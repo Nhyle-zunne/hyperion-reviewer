@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "stage": "verified-content",
+  "preparedOn": "2026-12-07",
+  "title": "Verified explanations for recently updated Engine questions",
+  "source": {
+    "repository": "Nhyle-zunne/hyperion-reviewer",
+    "baseMainCommit": "3a6d7b247472da4fa3dff5d197bfdba2743ab897",
+    "priorBankRevision": "ef51f5101098ebe08fd066e9ffc4e6d4b2cf5b50",
+    "files": [
+      {
+        "path": "app/src/main/assets/questions/engine_ew/ew_c2.csv.enc",
+        "sha256": "fee770664f9fc27c0b5d2a7ef9f8e3bdf41cdb6df6674c1674f26d4f46e2008c",
+        "bytes": 63631
+      },
+      {
+        "path": "app/src/main/assets/questions/engine_ew/ew_c3.csv.enc",
+        "sha256": "a89f92a2c33891b0e9715721e4199040675f6b6693dd305add7e07e47cb462e0",
+        "bytes": 128468
+      },
+      {
+        "path": "app/src/main/assets/questions/engine_ew/ew_c4.csv.enc",
+        "sha256": "5baee8ca57dee2b2765aa019dbba96e3ce628c52548117dee7253e99c6791509",
+        "bytes": 457286
+      },
+      {
+        "path": "app/src/main/assets/questions/engine_mgt/em_c5.csv.enc",
+        "sha256": "8497a0940225160fc4559ef0aa3beacf7169e27b31206148285a331dcdc6e98b",
+        "bytes": 250025
+      }
+    ]
+  },
+  "policy": "Only the explanation CSV column changed. Question IDs, stems, punctuation, choices, answer keys, order, retirement flags and media references were preserved.",
+  "identity": {
+    "algorithm": "SHA-256 of UTF-8 JSON.stringify({path, number, stem, options, answer}) for each exact source snapshot; this audit fingerprint is not an app question ID."
+  },
+  "items": [
+    {
+      "sourceQuestionId": "EW-C2-0051",
+      "bankPath": "engine_ew/ew_c2.csv.enc",
+      "explanation": "The VHF band is defined as 30–300 MHz. The GHz ranges belong to higher-frequency bands, while kHz ranges are lower-frequency bands. Therefore, 30–300 MHz is the correct range for VHF.",
+      "sourceSnapshotSha256": "e816e1454e7dc3e2f3cb80c78bd020d726d1cc96f9341b66c882d84e208e0e78",
+      "references": [
+        {
+          "title": "ITU Radio Regulations, 2024, Article 2.1 — Frequency and wavelength bands",
+          "url": "https://search.itu.int/history/HistoryDigitalCollectionDocLibrary/1.49.48.en.101.pdf",
+          "locator": "Article 2.1 classifies HF as 3–30 MHz, VHF as 30–300 MHz, SHF as 3–30 GHz and EHF as 30–300 GHz."
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "EW-C3-0112",
+      "bankPath": "engine_ew/ew_c3.csv.enc",
+      "explanation": "The dimmer adjusts the light intensity of the mariphone’s display and panel backlighting so the controls remain readable in different ambient-light conditions. It does not change transmitter power or suppress received noise; those functions use separate controls.",
+      "sourceSnapshotSha256": "2794ed6202a639eb7b9e6b891e3234fd04ae6c0b73231c3bf12a800ccc44ace9",
+      "references": [
+        {
+          "title": "Icom VHF Marine Transceiver IC-M120 instruction manual — Dimmer control",
+          "url": "https://www.usna.edu/Sailing/_files/documents/lectures/navy44/techmanuals/icom120.pdf",
+          "locator": "Section 5-4, Dimmer Control: display backlight off/on and intensity adjustment."
+        },
+        {
+          "title": "Icom IC-M501EURO VHF Marine Transceiver instruction manual",
+          "url": "https://www.manualsdir.com/manuals/127520/icom-vhf-marine-transceiver-ic-m501euro.html?page=7",
+          "locator": "DIMMER selects one of eight LCD and switch backlighting levels; HI/LO is a separate transmit-power switch."
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "EW-C3-0121",
+      "bankPath": "engine_ew/ew_c3.csv.enc",
+      "explanation": "High Frequency (HF) is defined as 3–30 MHz. Option C gives the complete HF band; the GHz choices are higher-frequency bands, and the kHz choice is below HF.",
+      "sourceSnapshotSha256": "68a1fa10bfbf28be3a8c406f99a127fdf2000cc87002753e2444f6ac18b4aefe",
+      "references": [
+        {
+          "title": "ITU Radio Regulations, 2024, Article 2.1 — Frequency and wavelength bands",
+          "url": "https://search.itu.int/history/HistoryDigitalCollectionDocLibrary/1.49.48.en.101.pdf",
+          "locator": "Article 2.1 lists HF as 3–30 MHz and adjacent bands MF and VHF separately."
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "EW-C3-0147",
+      "bankPath": "engine_ew/ew_c3.csv.enc",
+      "explanation": "Very High Frequency (VHF) covers 30–300 MHz. It lies above HF (3–30 MHz) and below UHF (300–3,000 MHz), so option C is correct.",
+      "sourceSnapshotSha256": "06fbf5c781ba5c6d7cabf3dd7cb55a693ae4e3ff8aaa74a4fb6ed6562f345703",
+      "references": [
+        {
+          "title": "ITU Radio Regulations, 2024, Article 2.1 — Frequency and wavelength bands",
+          "url": "https://search.itu.int/history/HistoryDigitalCollectionDocLibrary/1.49.48.en.101.pdf",
+          "locator": "Article 2.1 defines VHF as 30–300 MHz, HF as 3–30 MHz and UHF as 300–3,000 MHz."
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "EW-C4-0630",
+      "bankPath": "engine_ew/ew_c4.csv.enc",
+      "explanation": "During a cold start, low cylinder temperature can prevent some injected fuel from burning completely. Fine droplets of unburned fuel then leave through the exhaust and appear as white smoke. Poor fuel quality can also contribute to incomplete combustion, so it is a possible contributing factor; option B identifies the immediate process described by the question.",
+      "sourceSnapshotSha256": "dab030a97e6e984f765ca801f5aa4870a9a992536dc367a5b4951370cd72f1d7",
+      "references": [
+        {
+          "title": "Perkins 1200 Series Application and Installation Manual, section Starting Smoke",
+          "url": "https://www.dmiinternational.com/wp-content/uploads/2020/04/1127234-PERKINS-1200F-Series-Application-Installation-Manual-TPD1830_Issue3.pdf",
+          "locator": "Starting Smoke: white smoke is normally attributed to unburnt fuel and can be more evident during cold-start conditions."
+        },
+        {
+          "title": "Engine Australia Technical Service Bulletin SB007 — Smoking Diesel Engines",
+          "url": "https://www.engineaustralia.com.au/wp-content/uploads/2018/04/SB007.pdf",
+          "locator": "White Smoke section: incompletely burned fuel exits through the exhaust in condensed white form; cold start and low fuel grade can contribute."
+        }
+      ]
+    },
+    {
+      "sourceQuestionId": "EM-C5-0254",
+      "bankPath": "engine_mgt/em_c5.csv.enc",
+      "explanation": "The ahead/astern function generator processes the throttle command for the selected direction and shapes it into the control signal needed to achieve the requested shaft speed. In this type of marine turbine control system, it compensates for the nonlinear relationship between control-valve travel and turbine or shaft speed.",
+      "sourceSnapshotSha256": "ab8ee748c4764fa83acad83d3eb3c32d64b1daf68ae2052561df8bffcef541dd",
+      "references": [
+        {
+          "title": "U.S. Navy IC Electrician 3 & 2 — Throttle Control System",
+          "url": "https://files.eric.ed.gov/fulltext/ED106514.pdf",
+          "locator": "Figure 18-13 shows separate ahead and astern function-generator paths within the throttle control system."
+        },
+        {
+          "title": "U.S. Patent 3,986,364 — Marine turbine control",
+          "url": "https://patents.google.com/patent/US3986364A/en",
+          "locator": "Function-generator modifies the throttle-setting signal to compensate for the nonlinear relationship between steam-valve travel and turbine shaft speed."
+        }
+      ]
+    }
+  ],
+  "unresolvedConflicts": [
+    {
+      "sourceQuestionId": "EW-C4-0630",
+      "issue": "Choice A (Low fuel quality) can also contribute to white smoke through incomplete combustion. The keyed answer B describes the immediate combustion mechanism, but the wording does not make B uniquely exclusive.",
+      "recommendedReview": "Consider replacing Choice A with a clearly incorrect distractor or revising the stem to ask specifically for the immediate combustion mechanism."
+    },
+    {
+      "sourceQuestionId": "EM-C5-0254",
+      "issue": "Choice A repeats the question stem instead of presenting a distractor. The updated key D is consistent with the function-generator role, but Choice A remains malformed.",
+      "recommendedReview": "Replace Choice A with a valid distractor before treating the question as fully clean."
+    }
+  ],
+  "verification": {
+    "changedQuestions": 6,
+    "changedEncryptedFiles": 4,
+    "changedCsvColumn": "Explanation",
+    "questionRowsPreserved": true,
+    "questionIdsAndOrderPreserved": true,
+    "stemsChoicesKeysPreserved": true,
+    "retirementAndMediaColumnsPreserved": true,
+    "aesGcmRoundTrip": true,
+    "encryptedAssetsUseNewUniqueNonces": true
+  }
+}
